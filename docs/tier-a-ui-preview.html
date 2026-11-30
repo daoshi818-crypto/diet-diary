@@ -1,0 +1,2762 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diet Diary · 全链路 UI 优化高保真预览（8 大界面 · 多规格份量 / g / ml）</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #F5F3EE;
+      --foreground: #22211E;
+      --card: #FFFFFF;
+      --border: #E4DFD3;
+      --primary: #0E7A4D;
+      --primary-foreground: #FFFFFF;
+      --muted-foreground: #6E685E;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .phone-frame {
+      width: 100%;
+      max-width: 398px;
+      border-radius: 44px;
+      padding: 10px;
+      box-shadow: 0 28px 68px rgba(0, 0, 0, 0.22), 0 2px 12px rgba(0, 0, 0, 0.08);
+    }
+    .phone-screen {
+      border-radius: 35px;
+      overflow: hidden;
+      height: 812px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    .scroll-hide {
+      overflow-y: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .scroll-hide::-webkit-scrollbar { display: none; }
+    .scroll-x-hide {
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .scroll-x-hide::-webkit-scrollbar { display: none; }
+    .glass-subtle {
+      backdrop-filter: blur(16px) saturate(165%);
+      -webkit-backdrop-filter: blur(16px) saturate(165%);
+    }
+    .glass-regular {
+      backdrop-filter: blur(22px) saturate(185%);
+      -webkit-backdrop-filter: blur(22px) saturate(185%);
+    }
+    .glass-sheet {
+      backdrop-filter: blur(30px) saturate(195%);
+      -webkit-backdrop-filter: blur(30px) saturate(195%);
+    }
+    .bar-transition { transition: width 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- Control Header -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3.5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-[var(--foreground)]">
+              Diet Diary · Codex 执行参考与审查基准预览（8 大界面）
+            </h1>
+            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)]">
+              默认 100g + 自定义基准折算 · 份量/g/ml · 零 Emoji
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-1">
+            左侧手机交互即<b>视觉与逻辑真值源</b>；右侧面板同步提供 <b>Codex 文件级实现对照</b> 与 <b>Antigravity 逐项审查清单</b>
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-xl p-1 bg-[var(--background)] border border-[var(--border)] text-xs font-semibold">
+            <button id="theme-light" onclick="setTheme('light')" class="px-3 py-1.5 rounded-lg transition cursor-pointer">浅色</button>
+            <button id="theme-dark" onclick="setTheme('dark')" class="px-3 py-1.5 rounded-lg transition cursor-pointer">深色</button>
+          </div>
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-medium cursor-pointer select-none">
+            <input id="hc-toggle" type="checkbox" onchange="toggleHighContrast(this.checked)" class="accent-[var(--primary)] cursor-pointer" />
+            高对比度降级
+          </label>
+        </div>
+      </div>
+
+      <!-- All 8 Screen Tabs -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border)] text-xs">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button data-screen="home" onclick="setScreen('home')" class="scr-btn px-2.5 py-1.5 rounded-full border font-semibold cursor-pointer">1. 首页</button>
+          <button data-screen="addMeal" onclick="setScreen('addMeal')" class="scr-btn px-2.5 py-1.5 rounded-full border font-semibold cursor-pointer">2. 食物库</button>
+          <button data-screen="mealDetail" onclick="setScreen('mealDetail')" class="scr-btn px-2.5 py-1.5 rounded-full border font-semibold cursor-pointer">3. 单独食物登记</button>
+          <button data-screen="aiScan" onclick="setScreen('aiScan')" class="scr-btn px-2.5 py-1.5 rounded-full border font-semibold cursor-pointer">4. AI 食物识别</button>
+          <button data-screen="labelScan" onclick="setScreen('labelScan')" class="scr-btn px-2.5 py-1.5 rounded-full border font-semibold cursor-pointer">5. 营养成分表识别</button>
+          <button data-screen="editMeal" onclick="setScreen('editMeal')" class="scr-btn px-2.5 py-1.5 rounded-full border font-semibold cursor-pointer">6. 增加 / 改营养</button>
+          <button data-screen="diary" onclick="setScreen('diary')" class="scr-btn px-2.5 py-1.5 rounded-full border font-semibold cursor-pointer">7. 日记</button>
+          <button data-screen="trends" onclick="setScreen('trends')" class="scr-btn px-2.5 py-1.5 rounded-full border font-semibold cursor-pointer">8. 趋势</button>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span class="text-[var(--muted-foreground)] font-medium">强调色</span>
+          <button onclick="setAccent('green')" title="叶绿" class="accent-dot w-5 h-5 rounded-full cursor-pointer" style="background:#0E7A4D" data-accent="green"></button>
+          <button onclick="setAccent('blue')" title="海洋蓝" class="accent-dot w-5 h-5 rounded-full cursor-pointer" style="background:#1D63B8" data-accent="blue"></button>
+          <button onclick="setAccent('terracotta')" title="暖陶橙" class="accent-dot w-5 h-5 rounded-full cursor-pointer" style="background:#C2592B" data-accent="terracotta"></button>
+          <button onclick="setAccent('plum')" title="浆果紫" class="accent-dot w-5 h-5 rounded-full cursor-pointer" style="background:#7A3E9D" data-accent="plum"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Showcase -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-5 flex flex-col items-center">
+        <div class="phone-frame bg-[#181715]">
+          <div id="phone-screen" class="phone-screen"></div>
+        </div>
+      </div>
+
+      <!-- Right Engineering Inspector (Codex Spec + Antigravity Review + Quick Scenarios) -->
+      <div class="lg:col-span-7 space-y-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-[var(--foreground)]">关键交互场景一键验证</span>
+            <div class="inline-flex rounded-xl p-1 bg-[var(--background)] border border-[var(--border)] text-xs font-semibold">
+              <button id="insp-codex" onclick="setInspectorTab('codex')" class="px-2.5 py-1 rounded-lg cursor-pointer">Codex 实现对照</button>
+              <button id="insp-review" onclick="setInspectorTab('review')" class="px-2.5 py-1 rounded-lg cursor-pointer">审查验收清单</button>
+              <button id="insp-ux" onclick="setInspectorTab('ux')" class="px-2.5 py-1 rounded-lg cursor-pointer">交互亮点</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <button onclick="demo30gBasisNormalize()" class="px-2.5 py-1.5 rounded-xl border border-[var(--primary)] bg-[var(--background)] font-bold text-[var(--foreground)] cursor-pointer">
+              按 30g 营养表填 → 自动折算 100g（极简/复杂通用）
+            </button>
+            <button onclick="demoEggPortionSheet()" class="px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--background)] font-semibold cursor-pointer">
+              鸡蛋弹窗（小/中/大个 + 几个）
+            </button>
+            <button onclick="demoLatteMlSheet()" class="px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--background)] font-semibold cursor-pointer">
+              拿铁弹窗（杯型 / ml 切换）
+            </button>
+            <button onclick="demoAddCustomPortion()" class="px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--background)] font-semibold cursor-pointer">
+              + 新增份量单位
+            </button>
+          </div>
+        </div>
+
+        <div id="inspector-body" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3.5 text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const FOODS = [
+      {
+        id: 'm2',
+        cat: 'meat',
+        name: '水煮鸡蛋（去壳）',
+        brand: '普通鲜鸡蛋 · 熟重',
+        pkg: null,
+        kcal: 144, c: 1.1, f: 9.8, p: 13.1,
+        fiber: 0.0, satFat: 3.1, sugar: 1.1, sodium: 131,
+        basis: '熟重',
+        baseUnit: 'g',
+        density: 1.0,
+        defaultMode: 'serving',
+        defaultPortionId: 'egg_m',
+        defaultCount: 2,
+        defaultBaseQty: 100,
+        portions: [
+          { id: 'egg_s', label: '小个', amount: 42, unit: 'g', custom: false },
+          { id: 'egg_m', label: '中个', amount: 50, unit: 'g', custom: false },
+          { id: 'egg_l', label: '大个', amount: 60, unit: 'g', custom: false },
+          { id: 'egg_w', label: '仅蛋白', amount: 33, unit: 'g', custom: false },
+        ],
+        recent: true, fav: true,
+      },
+      {
+        id: 'o2',
+        cat: 'staple',
+        name: '奇亚籽谷物脆麦片',
+        brand: '欧扎克 · 低糖烘焙',
+        pkg: '400 g/袋',
+        kcal: 428, c: 58.5, f: 14.2, p: 11.4,
+        fiber: 8.2, satFat: 3.1, sugar: 7.5, sodium: 135,
+        basis: null,
+        baseUnit: 'g',
+        density: 0.45,
+        defaultMode: 'serving',
+        defaultPortionId: 'oz_bowl',
+        defaultCount: 1,
+        defaultBaseQty: 40,
+        portions: [
+          { id: 'oz_spoon', label: '平勺', amount: 15, unit: 'g', custom: false },
+          { id: 'oz_bowl', label: '小碗', amount: 40, unit: 'g', custom: false },
+          { id: 'oz_srv', label: '标准份', amount: 45, unit: 'g', custom: false },
+        ],
+        recent: true, fav: false,
+      },
+      {
+        id: 'd1',
+        cat: 'drink',
+        name: '冰燕麦拿铁（不另加糖）',
+        brand: '瑞幸咖啡 · 现制饮品',
+        pkg: '380 ml',
+        kcal: 53, c: 6.4, f: 1.9, p: 1.8,
+        fiber: 0.5, satFat: 0.3, sugar: 2.4, sodium: 38,
+        basis: '液体',
+        baseUnit: 'ml',
+        density: 1.02,
+        defaultMode: 'serving',
+        defaultPortionId: 'latte_l',
+        defaultCount: 1,
+        defaultBaseQty: 380,
+        portions: [
+          { id: 'latte_m', label: '中杯', amount: 300, unit: 'ml', custom: false },
+          { id: 'latte_l', label: '大杯', amount: 380, unit: 'ml', custom: false },
+          { id: 'latte_xl', label: '超大杯', amount: 480, unit: 'ml', custom: false },
+        ],
+        recent: true, fav: true,
+      },
+      {
+        id: 'o1',
+        cat: 'staple',
+        name: '高纤即食燕麦片（生）',
+        brand: '西麦 · 经典原味袋装',
+        pkg: '1000 g',
+        kcal: 368, c: 61.0, f: 7.0, p: 12.0,
+        fiber: 10.6, satFat: 1.2, sugar: 1.1, sodium: 12,
+        basis: '生重',
+        baseUnit: 'g',
+        density: 0.42,
+        defaultMode: 'serving',
+        defaultPortionId: 'oat_pack',
+        defaultCount: 1,
+        defaultBaseQty: 50,
+        portions: [
+          { id: 'oat_spoon', label: '汤匙', amount: 10, unit: 'g', custom: false },
+          { id: 'oat_pack', label: '独立小袋', amount: 35, unit: 'g', custom: false },
+          { id: 'oat_bowl', label: '一碗', amount: 50, unit: 'g', custom: false },
+        ],
+        recent: true, fav: true,
+      },
+      {
+        id: 'd2',
+        cat: 'drink',
+        name: '鲜榨无糖醇豆浆',
+        brand: '早餐铺 · 现磨',
+        pkg: '300 ml/杯',
+        kcal: 31, c: 1.2, f: 1.6, p: 3.0,
+        fiber: 1.1, satFat: 0.2, sugar: 0.3, sodium: 15,
+        basis: '液体',
+        baseUnit: 'ml',
+        density: 1.01,
+        defaultMode: 'ml',
+        defaultPortionId: 'soy_cup',
+        defaultCount: 1,
+        defaultBaseQty: 300,
+        portions: [
+          { id: 'soy_s', label: '小碗', amount: 200, unit: 'ml', custom: false },
+          { id: 'soy_cup', label: '外带杯', amount: 300, unit: 'ml', custom: false },
+          { id: 'soy_btl', label: '瓶装', amount: 450, unit: 'ml', custom: false },
+        ],
+        recent: true, fav: false,
+      },
+      {
+        id: 'm1',
+        cat: 'meat',
+        name: '香煎鸡胸肉',
+        brand: '自制 · 少油料理',
+        pkg: '150 g/块',
+        kcal: 133, c: 0.0, f: 2.6, p: 27.4,
+        fiber: 0.0, satFat: 0.7, sugar: 0.0, sodium: 68,
+        basis: '熟重',
+        baseUnit: 'g',
+        density: 1.0,
+        defaultMode: 'serving',
+        defaultPortionId: 'chk_whole',
+        defaultCount: 1,
+        defaultBaseQty: 150,
+        portions: [
+          { id: 'chk_half', label: '半块 (掌心小)', amount: 80, unit: 'g', custom: false },
+          { id: 'chk_whole', label: '一整块', amount: 150, unit: 'g', custom: false },
+        ],
+        recent: true, fav: true,
+      },
+      {
+        id: 'v1',
+        cat: 'veg',
+        name: '白灼西兰花',
+        brand: '家庭厨房',
+        pkg: null,
+        kcal: 54, c: 5.2, f: 2.4, p: 3.7,
+        fiber: 2.8, satFat: 0.4, sugar: 1.4, sodium: 92,
+        basis: '熟重',
+        baseUnit: 'g',
+        density: 1.0,
+        defaultMode: 'g',
+        defaultPortionId: 'veg_plate',
+        defaultCount: 1,
+        defaultBaseQty: 150,
+        portions: [
+          { id: 'veg_floret', label: '小朵', amount: 25, unit: 'g', custom: false },
+          { id: 'veg_plate', label: '一盘', amount: 150, unit: 'g', custom: false },
+        ],
+        recent: false, fav: true,
+      },
+    ];
+
+    const CATS = [
+      { id: '', label: '全部' },
+      { id: 'staple', label: '主食' },
+      { id: 'meat', label: '肉蛋鱼' },
+      { id: 'veg', label: '蔬果' },
+      { id: 'drink', label: '饮品' },
+      { id: 'snack', label: '乳品零食' },
+    ];
+
+    const MEALS = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐', snack: '加餐' };
+
+    const state = {
+      screen: 'addMeal', // Default right onto Food Library with rich Portion/g/ml ready to test, or switch freely
+      theme: 'light',
+      accent: 'green',
+      highContrast: false,
+      waterMl: 1250,
+      waterGoalMl: 2000,
+      addHubOpen: false,
+      // AddMeal & Quick Quantity Sheet
+      source: 'recent',
+      cat: '',
+      query: '',
+      mealType: 'lunch',
+      tray: [
+        { foodId: 'm2', baseAmount: 100, displayLabel: '2 × 中个 (100 g)' },
+        { foodId: 'd1', baseAmount: 380, displayLabel: '1 × 大杯 (380 ml)' },
+      ],
+      trayExpanded: false,
+      // Quick Sheet State (supports 'serving' | 'g' | 'ml' + custom portion creator)
+      qtyFoodId: 'm2', // Open Egg Quick-Add Sheet initially so user immediately sees the improved position!
+      qtyMode: 'serving', // 'serving' | 'g' | 'ml'
+      qtyPortionId: 'egg_m',
+      qtyInput: '2',
+      addingCustomPortion: false,
+      customPortionName: '',
+      customPortionVal: '',
+      customPortionUnit: 'g',
+
+      // Standalone MealDetail (supports 'serving' | 'g' | 'ml' + custom portion creator)
+      detailFoodId: 'm2',
+      detailMode: 'serving', // 'serving' | 'g' | 'ml'
+      detailPortionId: 'egg_m',
+      detailQty: '2',
+      detailAddingCustom: false,
+      detailCustomName: '',
+      detailCustomVal: '',
+      detailCustomUnit: 'g',
+
+      // AI Scan
+      aiTab: 'photo',
+      aiText: '早餐吃了2个中号水煮鸡蛋，1小碗40g欧扎克脆麦片，还有1大杯380ml冰燕麦拿铁',
+      aiRows: [
+        { id: 1, checked: true, foodId: 'm2', name: '水煮鸡蛋（去壳）', sub: '熟重 · 支持小/中/大个', mode: 'serving', portionLabel: '中个 (50g)', portionAmt: 50, qty: '2', baseUnit: 'g', kcalPer100: 144, meal: 'breakfast' },
+        { id: 2, checked: true, foodId: 'o2', name: '奇亚籽谷物脆麦片', sub: '欧扎克 · 低糖烘焙', mode: 'g', portionLabel: '小碗 (40g)', portionAmt: 40, qty: '40', baseUnit: 'g', kcalPer100: 428, meal: 'breakfast' },
+        { id: 3, checked: true, foodId: 'd1', name: '冰燕麦拿铁（不另加糖）', sub: '液体 · 现制饮品', mode: 'ml', portionLabel: '大杯 (380ml)', portionAmt: 380, qty: '380', baseUnit: 'ml', kcalPer100: 53, meal: 'breakfast' },
+      ],
+
+      // Nutrition Label Scan
+      labelBasisQty: '100',
+      labelBasisUnit: 'g',
+      labelEnergyUnit: 'kcal',
+      labelServingName: '1 份 (1平勺)',
+      labelServingQty: '30',
+      labelFields: {
+        name: '高纤醇香燕麦麸皮',
+        brand: '谷优 · 罐装 500g',
+        energy: '356',
+        protein: '16.8',
+        fat: '6.5',
+        carbs: '52.0',
+        fiber: '14.5',
+        sodium: '18',
+      },
+
+      // Edit / Add Meal (supports g/ml + multi-portion management)
+      editMode: 'edit', // 'create' | 'edit'
+      editTargetFoodId: 'm2',
+      editFormMode: 'advanced', // 'simple' | 'advanced'
+      editUnit: 'g', // 'g' | 'ml'
+      editShowMicro: false,
+      editNewPortionName: '',
+      editNewPortionAmt: '',
+      editPortions: [
+        { id: 'ep1', label: '小个', amount: 42, unit: 'g' },
+        { id: 'ep2', label: '中个', amount: 50, unit: 'g' },
+        { id: 'ep3', label: '大个', amount: 60, unit: 'g' },
+      ],
+      editFields: {
+        name: '水煮鸡蛋（去壳）',
+        brand: '普通鲜鸡蛋 · 熟重',
+        barcode: '',
+        pkgQty: '',
+        baseQty: '100',
+        kcal: '144',
+        carbs: '1.1',
+        fat: '9.8',
+        protein: '13.1',
+        fiber: '0.0',
+        sodium: '131',
+      },
+
+      // Diary & Trends + Engineering Inspector
+      diaryDay: 26,
+      trendRange: 7,
+      inspectorTab: 'codex', // 'codex' | 'review' | 'ux'
+      checkedAC: {},
+      toast: null,
+    };
+
+    const ACCENTS = {
+      green:      { light: '#0E7A4D', dark: '#34D08A', onLight: '#FFFFFF', onDark: '#06281A' },
+      blue:       { light: '#1D63B8', dark: '#63A8FF', onLight: '#FFFFFF', onDark: '#081F3A' },
+      terracotta: { light: '#C2592B', dark: '#FF9466', onLight: '#FFFFFF', onDark: '#361305' },
+      plum:       { light: '#7A3E9D', dark: '#CE93F0', onLight: '#FFFFFF', onDark: '#260D36' },
+    };
+
+    function hexAlpha(hex, alpha) {
+      const r = parseInt(hex.slice(1, 3), 16);
+      const g = parseInt(hex.slice(3, 5), 16);
+      const b = parseInt(hex.slice(5, 7), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function lerpHex(hexA, hexB, t) {
+      const a = [parseInt(hexA.slice(1, 3), 16), parseInt(hexA.slice(3, 5), 16), parseInt(hexA.slice(5, 7), 16)];
+      const b = [parseInt(hexB.slice(1, 3), 16), parseInt(hexB.slice(3, 5), 16), parseInt(hexB.slice(5, 7), 16)];
+      const r = Math.round(a[0] + (b[0] - a[0]) * t);
+      const g = Math.round(a[1] + (b[1] - a[1]) * t);
+      const bl = Math.round(a[2] + (b[2] - a[2]) * t);
+      return `#${[r, g, bl].map(x => x.toString(16).padStart(2, '0')).join('')}`;
+    }
+
+    function getPalette() {
+      const a = ACCENTS[state.accent];
+      const dark = state.theme === 'dark';
+      const accent = dark ? a.dark : a.light;
+      const onAccent = dark ? a.onDark : a.onLight;
+      const surface = dark ? '#252320' : '#FFFFFF';
+      const canvas = dark ? '#1B1A18' : '#F7F4EF';
+      const tint = lerpHex(surface, accent, dark ? 0.06 : 0.04);
+      const topGlass = dark ? lerpHex(tint, '#FFFFFF', 0.09) : lerpHex(tint, '#FFFFFF', 0.36);
+
+      return {
+        isDark: dark,
+        canvas,
+        surface,
+        surfaceSubtle: dark ? '#2B2925' : '#F3EFE7',
+        surfaceMuted: dark ? '#302D28' : '#EFEAE1',
+        border: dark ? '#38352F' : '#E7E1D6',
+        shadow: dark ? '0 6px 18px rgba(0,0,0,0.34)' : '0 4px 16px rgba(64,58,46,0.07)',
+        accent,
+        onAccent,
+        accentTint: hexAlpha(accent, dark ? 0.16 : 0.12),
+        carbs: dark ? '#F2B45A' : '#B87410',
+        fat: dark ? '#FF937B' : '#D05536',
+        protein: dark ? '#49C9B8' : '#1F8E80',
+        water: dark ? '#64B5F6' : '#2B8CE6',
+        error: dark ? '#FFB4AB' : '#C4453A',
+        textStrong: dark ? '#ECE8E1' : '#2B2A27',
+        textMuted: dark ? '#A39E94' : '#6E685E',
+        ambientGradient: state.highContrast
+          ? canvas
+          : `radial-gradient(ellipse 125% 34% at 50% -4%, ${hexAlpha(accent, dark ? 0.20 : 0.14)} 0%, ${hexAlpha(accent, dark ? 0.05 : 0.03)} 52%, transparent 78%), ${canvas}`,
+        glassSubtle: state.highContrast
+          ? `background:${surface}; border-bottom:1px solid ${dark ? '#38352F' : '#E7E1D6'}`
+          : `background:linear-gradient(180deg, ${hexAlpha(topGlass, dark ? 0.56 : 0.58)} 0%, ${hexAlpha(tint, dark ? 0.70 : 0.72)} 100%); border-bottom:1px solid ${dark ? 'rgba(255,255,255,0.12)' : 'rgba(64,58,46,0.10)'}`,
+        glassRegular: state.highContrast
+          ? `background:${surface}; border:1px solid ${dark ? '#38352F' : '#E7E1D6'}; box-shadow:0 8px 20px rgba(0,0,0,0.12)`
+          : `background:linear-gradient(180deg, ${hexAlpha(topGlass, dark ? 0.56 : 0.60)} 0%, ${hexAlpha(tint, dark ? 0.74 : 0.76)} 100%); border:1px solid ${dark ? 'rgba(255,255,255,0.14)' : 'rgba(64,58,46,0.10)'}; box-shadow:${dark ? '0 12px 30px rgba(0,0,0,0.46), inset 0 1.25px 0 rgba(255,255,255,0.18)' : '0 10px 26px rgba(43,42,39,0.13), inset 0 1.25px 0 rgba(255,255,255,0.92)'}`,
+        glassSheet: state.highContrast
+          ? `background:${surface}; border:1px solid ${dark ? '#38352F' : '#E7E1D6'}`
+          : `background:linear-gradient(180deg, ${hexAlpha(topGlass, dark ? 0.76 : 0.80)} 0%, ${hexAlpha(tint, dark ? 0.88 : 0.90)} 100%); border:1px solid ${dark ? 'rgba(255,255,255,0.16)' : 'rgba(64,58,46,0.10)'}; box-shadow:${dark ? '0 16px 40px rgba(0,0,0,0.56), inset 0 1.25px 0 rgba(255,255,255,0.22)' : '0 14px 36px rgba(43,42,39,0.16), inset 0 1.25px 0 rgba(255,255,255,0.96)'}`,
+      };
+    }
+
+    const ICO = {
+      home: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>`,
+      homeFill: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 3 10.5V20a1 1 0 0 0 1 1h5v-6h6v6h5a1 1 0 0 0 1-1v-9.5L12 3z"/></svg>`,
+      diary: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`,
+      trends: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-6"/></svg>`,
+      profile: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>`,
+      plus: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
+      plusSm: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
+      minusSm: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14"/></svg>`,
+      back: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>`,
+      water: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.7S5.5 10.2 5.5 14.8a6.5 6.5 0 0 0 13 0C18.5 10.2 12 2.7 12 2.7z"/></svg>`,
+      weight: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 10a4 4 0 0 1 8 0"/><path d="M12 10V8"/></svg>`,
+      fire: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2s4 3.5 4 8a4 4 0 1 1-8 0c0-1.5.6-3 1.5-4.3C7.2 7.5 6 10 6 13a6 6 0 0 0 12 0c0-4.5-3-8.5-6-11z"/></svg>`,
+      tune: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="currentColor"/><circle cx="15" cy="17" r="2.2" fill="currentColor"/></svg>`,
+      utensils: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M18 3v18M15 3v6a3 3 0 0 0 3 3"/></svg>`,
+      coffee: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg>`,
+      bowl: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16a8 8 0 0 1-16 0Z"/><path d="M8 21h8"/></svg>`,
+      sun: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg>`,
+      search: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`,
+      scan: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><path d="M7 12h10"/></svg>`,
+      docScan: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>`,
+      batch: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h12M4 12h12M4 18h8M17 15v6M14 18h6"/></svg>`,
+      sparkle: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>`,
+      tray: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h16v18l-3-2-3 2-2-2-2 2-3-2-3 2V3z"/><path d="M8 8h8M8 12h6"/></svg>`,
+      close: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>`,
+      trash: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>`,
+      camera: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="14" r="3.5"/></svg>`,
+      mic: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>`,
+      library: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16M14 9h2M14 14h2"/></svg>`,
+      today: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/><circle cx="12" cy="15.5" r="2" fill="currentColor"/></svg>`,
+      edit: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
+      star: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.8 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/></svg>`,
+      starFill: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.8 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/></svg>`,
+      check: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>`,
+      run: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="14" cy="5" r="2"/><path d="M6 17l4-4 3 2 3-5M10 13l-2-3 4-1"/></svg>`,
+      book: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2zM22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/></svg>`,
+    };
+
+    // Convert any (mode, portionId, rawVal) for a food into base amount (in food.baseUnit) & human-readable summary
+    function computeFoodAmount(food, mode, portionId, rawVal) {
+      const q = Math.max(0, parseFloat(rawVal) || 0);
+      const portion = food.portions.find(x => x.id === portionId) || food.portions[0] || null;
+      let baseAmt = 0; // in food.baseUnit ('g' or 'ml')
+      let displayUnit = food.baseUnit;
+      let equivText = '';
+      let summaryLabel = '';
+
+      if (mode === 'serving' && portion) {
+        // portion.amount is in portion.unit ('g' or 'ml')
+        let amtInFoodBase = portion.amount;
+        if (portion.unit !== food.baseUnit) {
+          amtInFoodBase = portion.unit === 'ml' ? portion.amount * (food.density || 1) : portion.amount / (food.density || 1);
+        }
+        baseAmt = q * amtInFoodBase;
+        const totalPortionUnit = Math.round(q * portion.amount * 10) / 10;
+        displayUnit = portion.label;
+        equivText = `折合 ${totalPortionUnit} ${portion.unit}`;
+        summaryLabel = `${fmtNum(q)} × ${portion.label} (${totalPortionUnit} ${portion.unit})`;
+      } else if (mode === 'g') {
+        baseAmt = food.baseUnit === 'g' ? q : q / (food.density || 1);
+        displayUnit = 'g';
+        equivText = food.baseUnit === 'ml' ? `约 ${Math.round(baseAmt)} ml` : `每 100 g · ${food.kcal} kcal`;
+        summaryLabel = `${fmtNum(q)} g`;
+      } else if (mode === 'ml') {
+        baseAmt = food.baseUnit === 'ml' ? q : q * (food.density || 1);
+        displayUnit = 'ml';
+        equivText = food.baseUnit === 'g' ? `折合 ${Math.round(baseAmt)} g` : `每 100 ml · ${food.kcal} kcal`;
+        summaryLabel = `${fmtNum(q)} ml`;
+      } else {
+        baseAmt = q;
+        summaryLabel = `${fmtNum(q)} ${food.baseUnit}`;
+      }
+
+      const ratio = baseAmt / 100;
+      return {
+        qty: q,
+        portion,
+        baseAmt,
+        ratio,
+        kcal: Math.round(food.kcal * ratio),
+        c: fmt1(food.c * ratio),
+        f: fmt1(food.f * ratio),
+        p: fmt1(food.p * ratio),
+        displayUnit,
+        equivText,
+        summaryLabel,
+      };
+    }
+
+    function fmtNum(n) {
+      return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, '');
+    }
+    function fmt1(n) {
+      return n.toFixed(1).replace(/\.0$/, '');
+    }
+
+    function statusBar(p) {
+      return `
+        <div class="px-5 pt-2.5 pb-1 flex items-center justify-between text-xs font-semibold tabular-nums" style="color:${p.textStrong}">
+          <span>9:41</span>
+          <div class="w-20 h-4 rounded-full" style="background:${p.isDark ? '#0B0A09' : '#1E1D1A'}"></div>
+          <span style="color:${p.textMuted}">5G · 92%</span>
+        </div>
+      `;
+    }
+
+    function kcalRing(p, pct, val, label) {
+      const size = 122, sw = 10, r = (size - sw) / 2, c = 2 * Math.PI * r;
+      return `
+        <div class="relative flex items-center justify-center shrink-0" style="width:${size}px; height:${size}px">
+          <svg width="${size}" height="${size}" class="-rotate-90">
+            <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${p.surfaceMuted}" stroke-width="${sw}" />
+            <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${p.accent}" stroke-width="${sw}"
+              stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - pct)}" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span class="text-2xl font-extrabold tabular-nums leading-none" style="color:${p.textStrong}">${val}</span>
+            <span class="mt-1 text-xs font-medium" style="color:${p.textMuted}">${label}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function macroRatioStrip(p, c, f, pro) {
+      const total = c + f + pro;
+      if (total <= 0) return '';
+      return `
+        <div class="mt-1.5 h-[3.5px] w-[88px] rounded-full overflow-hidden flex gap-[1.5px]">
+          ${c > 0 ? `<div style="width:${(c/total)*100}%; background:${p.carbs}"></div>` : ''}
+          ${f > 0 ? `<div style="width:${(f/total)*100}%; background:${p.fat}"></div>` : ''}
+          ${pro > 0 ? `<div style="width:${(pro/total)*100}%; background:${p.protein}"></div>` : ''}
+        </div>
+      `;
+    }
+
+    function groupedMealCard(p, icon, title, kcalSummary, items) {
+      return `
+        <div class="rounded-[24px] overflow-hidden" style="background:${p.surface}; border:1px solid ${p.border}">
+          <div class="px-3.5 py-2.5 flex items-center justify-between gap-2" style="background:${p.surfaceSubtle}; border-bottom:1px solid ${p.border}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background:${p.accentTint}; color:${p.accent}">${icon}</span>
+              <div class="min-w-0">
+                <div class="text-sm font-extrabold leading-tight truncate" style="color:${p.textStrong}">${title}</div>
+                <div class="text-xs tabular-nums mt-0.5" style="color:${p.textMuted}">${kcalSummary}</div>
+              </div>
+            </div>
+            <button onclick="setScreen('addMeal')" class="px-3 py-1 rounded-full text-xs font-bold shrink-0 cursor-pointer transition active:scale-95"
+              style="background:${p.accentTint}; color:${p.accent}">+ 记一笔</button>
+          </div>
+          <div>
+            ${items.map(([name, amount, kcal, itemIcon, c, f, pro, foodId], idx) => `
+              <div onclick="openMealDetail('${foodId || 'm2'}')" class="px-3.5 py-3 flex items-center gap-3 cursor-pointer" style="${idx > 0 ? `border-top:1px solid ${p.border}` : ''}">
+                <div class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0" style="background:${p.surfaceSubtle}; color:${p.textMuted}">
+                  ${itemIcon}
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm font-bold truncate" style="color:${p.textStrong}">${name}</div>
+                  <div class="text-xs tabular-nums mt-0.5" style="color:${p.textMuted}">${amount}</div>
+                  ${macroRatioStrip(p, c, f, pro)}
+                </div>
+                <div class="text-sm font-extrabold tabular-nums shrink-0" style="color:${p.textStrong}">${kcal}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function floatingNav(p, active) {
+      const items = [
+        { id: 'home', label: '首页', ico: active === 'home' ? ICO.homeFill : ICO.home },
+        { id: 'diary', label: '日记', ico: ICO.diary },
+        { id: 'trends', label: '趋势', ico: ICO.trends },
+        { id: 'profile', label: '我的', ico: ICO.profile },
+      ];
+      const navItem = (it) => {
+        const sel = it.id === active;
+        const click = it.id !== 'profile' ? `onclick="setScreen('${it.id}')"` : `onclick="showToast('个人与设置页沿用精致分组卡片')"`;
+        return `
+          <button ${click} class="flex-1 flex flex-col items-center justify-center py-1 gap-0.5 cursor-pointer" style="color:${sel ? p.accent : p.textMuted}">
+            <div class="px-3 py-1 rounded-[14px]" style="background:${sel ? p.accentTint : 'transparent'}">${it.ico}</div>
+            <span class="font-bold leading-none" style="font-size:11px">${it.label}</span>
+          </button>
+        `;
+      };
+      return `
+        <div class="absolute left-3.5 right-3.5 bottom-2.5 z-20">
+          <div class="glass-regular rounded-[30px] px-1.5 py-1.5 flex items-center" style="${p.glassRegular}">
+            ${navItem(items[0])}
+            ${navItem(items[1])}
+            <div class="w-[60px] flex items-center justify-center shrink-0">
+              <button onclick="toggleAddHub(true)" title="快速记录"
+                class="w-[50px] h-[50px] rounded-full flex items-center justify-center cursor-pointer transition active:scale-95"
+                style="background:linear-gradient(135deg, ${lerpHex(p.accent, '#FFFFFF', 0.14)} 0%, ${p.accent} 100%); color:${p.onAccent}; border:1.2px solid rgba(255,255,255,0.34); box-shadow:0 6px 16px ${hexAlpha(p.accent, 0.36)}">
+                ${ICO.plus}
+              </button>
+            </div>
+            ${navItem(items[2])}
+            ${navItem(items[3])}
+          </div>
+        </div>
+      `;
+    }
+
+    function toastBanner(p) {
+      return state.toast ? `
+        <div class="absolute top-[74px] left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shadow-lg"
+          style="background:${p.textStrong}; color:${p.canvas}">${state.toast}</div>
+      ` : '';
+    }
+
+    // 1. HOME
+    function renderHome(p) {
+      const waterPct = Math.min(100, Math.round((state.waterMl / state.waterGoalMl) * 100));
+      return `
+        <div class="relative flex-1 flex flex-col overflow-hidden" style="background:${p.ambientGradient}">
+          <div class="scroll-hide px-4 space-y-3" style="padding-top:100px; padding-bottom:112px;">
+            <div class="p-4 rounded-[26px]" style="background:${p.surface}; border:1px solid ${p.border}; box-shadow:${p.shadow}">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold" style="color:${p.textMuted}">今日能量预算</span>
+                <button onclick="showToast('打开营养目标设置')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold tabular-nums cursor-pointer"
+                  style="background:${p.accentTint}; color:${p.accent}">
+                  <span>赤字 300 kcal</span> ${ICO.tune}
+                </button>
+              </div>
+              <div class="flex items-center justify-between gap-2 py-1">
+                <div class="flex-1 flex flex-col items-start">
+                  <span class="text-xs font-semibold" style="color:${p.textMuted}">已摄入</span>
+                  <span class="text-xl font-extrabold tabular-nums mt-0.5" style="color:${p.textStrong}">1,240</span>
+                  <span class="text-xs tabular-nums mt-0.5" style="color:${p.textMuted}">目标 1,900</span>
+                </div>
+                ${kcalRing(p, 0.65, '660', '剩余 kcal')}
+                <div class="flex-1 flex flex-col items-end text-right">
+                  <span class="text-xs font-semibold" style="color:${p.textMuted}">运动消耗</span>
+                  <span class="text-xl font-extrabold tabular-nums mt-0.5" style="color:${p.carbs}">+260</span>
+                  <span class="text-xs tabular-nums mt-0.5" style="color:${p.textMuted}">总耗 2,200</span>
+                </div>
+              </div>
+              <div class="mt-3 pt-3 grid grid-cols-3 gap-3" style="border-top:1px solid ${p.border}">
+                ${[
+                  ['碳水', '剩68g', '142 / 210 g', 68, p.carbs],
+                  ['脂肪', '剩25g', '38 / 63 g', 60, p.fat],
+                  ['蛋白质', '剩41g', '84 / 125 g', 67, p.protein],
+                ].map(([name, rem, ratio, pct, col]) => `
+                  <div>
+                    <div class="flex items-center justify-between gap-1 text-xs">
+                      <span class="font-bold truncate" style="color:${p.textStrong}">${name}</span>
+                      <span class="font-bold tabular-nums shrink-0" style="color:${col}">${rem}</span>
+                    </div>
+                    <div class="mt-1.5 h-[6px] rounded-full overflow-hidden" style="background:${p.surfaceMuted}">
+                      <div class="h-full rounded-full bar-transition" style="width:${pct}%; background:${col}"></div>
+                    </div>
+                    <div class="mt-1.5 tabular-nums" style="font-size:11px; color:${p.textMuted}">${ratio}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div class="relative overflow-hidden p-3 rounded-[20px] flex items-center justify-between gap-2" style="background:${p.surface}; border:1px solid ${p.border}">
+                <div class="absolute inset-y-0 left-0 bar-transition" style="width:${waterPct}%; background:linear-gradient(90deg, ${hexAlpha(p.water, p.isDark ? 0.24 : 0.16)}, ${hexAlpha(p.water, p.isDark ? 0.14 : 0.08)})"></div>
+                <div class="relative min-w-0">
+                  <div class="flex items-center gap-1.5 text-xs font-bold" style="color:${p.water}">${ICO.water} <span>今日饮水</span></div>
+                  <div class="mt-1 text-sm font-extrabold tabular-nums truncate" style="color:${p.textStrong}">${state.waterMl} <span class="text-xs font-medium" style="color:${p.textMuted}">/ ${state.waterGoalMl}ml</span></div>
+                </div>
+                <button onclick="addWater()" title="饮水 +250 ml" class="relative w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition active:scale-90" style="background:${p.water}; color:#FFFFFF">${ICO.plus}</button>
+              </div>
+              <button onclick="showToast('打开记录体重弹窗')" class="p-3 rounded-[20px] text-left cursor-pointer" style="background:${p.surface}; border:1px solid ${p.border}">
+                <div class="flex items-center gap-1.5 text-xs font-bold" style="color:${p.accent}">${ICO.weight} <span>当前体重</span></div>
+                <div class="mt-1 text-sm font-extrabold tabular-nums truncate" style="color:${p.textStrong}">68.4 <span class="text-xs font-medium" style="color:${p.textMuted}">kg · -0.3</span></div>
+              </button>
+            </div>
+
+            ${groupedMealCard(p, ICO.sun, '早餐', '420 / 480 kcal', [
+              ['冰燕麦拿铁（不另加糖）', '1 × 大杯 · 380 ml', '201 kcal', ICO.coffee, 24, 7, 7, 'd1'],
+              ['奇亚籽谷物脆麦片', '1 × 小碗 · 40 g', '171 kcal', ICO.bowl, 23.4, 5.7, 4.6, 'o2'],
+            ])}
+
+            ${groupedMealCard(p, ICO.utensils, '午餐', '820 / 760 kcal', [
+              ['香煎鸡胸肉', '1 × 一整块 · 150 g', '200 kcal', ICO.utensils, 0, 3.9, 41, 'm1'],
+              ['水煮鸡蛋（去壳）', '2 × 中个 · 100 g', '144 kcal', ICO.bowl, 1.1, 9.8, 13.1, 'm2'],
+            ])}
+          </div>
+
+          <div class="glass-subtle absolute top-0 inset-x-0 z-10" style="${p.glassSubtle}">
+            ${statusBar(p)}
+            <div class="px-4 py-2 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-full flex items-center justify-center font-extrabold text-xs shrink-0" style="background:${p.accent}; color:${p.onAccent}">DD</div>
+                <div class="min-w-0">
+                  <div class="text-base font-extrabold leading-tight truncate" style="color:${p.textStrong}">今天</div>
+                  <div class="text-xs font-medium leading-tight" style="color:${p.textMuted}">11月29日 · 周日</div>
+                </div>
+              </div>
+              <button onclick="setScreen('labelScan')" title="扫码 / 营养成分表识别" class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer" style="background:${p.surface}; border:1px solid ${p.border}; color:${p.textStrong}">
+                ${ICO.scan}
+              </button>
+            </div>
+          </div>
+
+          <div class="absolute right-4 bottom-[96px] z-20">
+            <div class="glass-regular rounded-[26px] flex flex-col items-center overflow-hidden" style="${p.glassRegular}">
+              <button onclick="setScreen('addMeal')" title="快捷记录饮食" class="w-12 h-12 flex items-center justify-center cursor-pointer transition active:scale-90" style="color:${p.accent}">${ICO.utensils}</button>
+              <div class="w-6 h-[1px]" style="background:${p.border}"></div>
+              <button onclick="addWater()" title="快捷记录喝水 +250ml" class="w-12 h-12 flex items-center justify-center cursor-pointer transition active:scale-90" style="color:${p.water}">${ICO.water}</button>
+            </div>
+          </div>
+
+          ${floatingNav(p, 'home')}
+          ${state.addHubOpen ? renderAddHubSheet(p) : ''}
+          ${toastBanner(p)}
+        </div>
+      `;
+    }
+
+    function renderAddHubSheet(p) {
+      const entries = [
+        [ICO.utensils, '记录饮食', p.accent, `setScreen('addMeal')`],
+        [ICO.water, '记录饮水', p.water, `addWater(); toggleAddHub(false)`],
+        [ICO.docScan, '营养标签', p.accent, `setScreen('labelScan')`],
+        [ICO.library, '食物库', p.accent, `setScreen('addMeal')`],
+        [ICO.camera, 'AI 拍照', p.accent, `openAiWith('photo')`],
+        [ICO.sparkle, 'AI 描述', p.accent, `openAiWith('text')`],
+      ];
+      return `
+        <div class="absolute inset-0 bg-black/35 z-30 flex flex-col justify-end p-3" onclick="if(event.target===this) toggleAddHub(false)">
+          <div class="glass-sheet rounded-[28px] overflow-hidden" style="${p.glassSheet}">
+            <div class="pt-2.5 pb-1 flex justify-center"><div class="w-9 h-1 rounded-full" style="background:${hexAlpha(p.textMuted, 0.30)}"></div></div>
+            <div class="p-4 pt-1 space-y-3">
+              <div class="text-xl font-bold" style="color:${p.textStrong}">添加</div>
+              <div class="grid grid-cols-3 gap-2">
+                ${entries.map(([ic, label, col, fn]) => `
+                  <button onclick="${fn}" class="p-2.5 rounded-[20px] flex flex-col items-center gap-1.5 cursor-pointer" style="background:${hexAlpha(p.surface, p.isDark ? 0.72 : 0.78)}; border:1px solid ${p.border}">
+                    <span class="w-9 h-9 rounded-full flex items-center justify-center" style="background:${hexAlpha(col, 0.13)}; color:${col}">${ic}</span>
+                    <span class="text-xs font-bold" style="color:${p.textStrong}">${label}</span>
+                  </button>
+                `).join('')}
+              </div>
+              <div class="flex items-center justify-center gap-6 pt-1 text-xs font-bold" style="color:${p.accent}">
+                <span class="flex items-center gap-1">${ICO.run} 运动</span>
+                <span class="flex items-center gap-1">${ICO.book} 食谱</span>
+              </div>
+            </div>
+          </div>
+          <div class="pt-2 flex justify-center">
+            <button onclick="toggleAddHub(false)" class="glass-regular w-12 h-12 rounded-full flex items-center justify-center cursor-pointer" style="${p.glassRegular}; color:${p.textStrong}">${ICO.close}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function trayStats() {
+      let kcal = 0, c = 0, f = 0, pro = 0;
+      for (const item of state.tray) {
+        const food = FOODS.find(x => x.id === item.foodId);
+        if (!food) continue;
+        const r = item.baseAmount / 100;
+        kcal += food.kcal * r; c += food.c * r; f += food.f * r; pro += food.p * r;
+      }
+      return { count: state.tray.length, kcal: Math.round(kcal), c: fmt1(c), f: fmt1(f), p: fmt1(pro) };
+    }
+
+    function filteredFoods() {
+      const q = state.query.trim().toLowerCase();
+      return FOODS.filter(f => {
+        if (state.source === 'recent' && !f.recent) return false;
+        if (state.source === 'fav' && !f.fav) return false;
+        if (state.source === 'custom') return false;
+        if (state.cat && state.source !== 'custom' && f.cat !== state.cat) return false;
+        if (q && !f.name.toLowerCase().includes(q) && !f.brand.toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    // 2. FOOD LIBRARY (tap card -> MealDetailScreen; tap + -> Multi-Unit Glass Sheet)
+    function renderAddMeal(p) {
+      const st = trayStats();
+      const foods = filteredFoods();
+      return `
+        <div class="relative flex-1 flex flex-col overflow-hidden" style="background:${p.ambientGradient}">
+          <div class="glass-subtle shrink-0 z-10" style="${p.glassSubtle}">
+            ${statusBar(p)}
+            <div class="px-3.5 py-2 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <button onclick="setScreen('home')" class="p-1 cursor-pointer" style="color:${p.textStrong}">${ICO.back}</button>
+                <span class="text-lg font-extrabold truncate" style="color:${p.textStrong}">食物库</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="setScreen('labelScan')" class="px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer" style="background:${p.accentTint}; color:${p.accent}">扫营养表</button>
+                <button onclick="openEditMode('create')" title="增加自定义食物" class="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer" style="background:${p.surfaceSubtle}; color:${p.textStrong}">${ICO.plus}</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="px-3.5 pt-2 pb-2 space-y-2 shrink-0">
+            <div class="grid grid-cols-3 gap-2">
+              <button onclick="setScreen('labelScan')" class="h-[36px] px-2 rounded-[14px] flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer" style="background:${p.surfaceSubtle}; border:1px solid ${p.border}; color:${p.textStrong}">
+                <span style="color:${p.accent}">${ICO.scan}</span><span class="truncate">扫标签</span>
+              </button>
+              <button onclick="openAiWith('text')" class="h-[36px] px-2 rounded-[14px] flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer" style="background:${p.surfaceSubtle}; border:1px solid ${p.border}; color:${p.textStrong}">
+                <span style="color:${p.accent}">${ICO.batch}</span><span class="truncate">批量描述</span>
+              </button>
+              <button onclick="openAiWith('photo')" class="h-[36px] px-2 rounded-[14px] flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer" style="background:${p.surfaceSubtle}; border:1px solid ${p.border}; color:${p.textStrong}">
+                <span style="color:${p.accent}">${ICO.sparkle}</span><span class="truncate">AI 识别</span>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <div class="flex-1 px-3 py-1.5 rounded-[26px] flex items-center gap-2" style="background:${p.isDark ? p.surfaceSubtle : p.surface}; border:1px solid ${p.border}">
+                <span style="color:${p.textMuted}">${ICO.search}</span>
+                <input id="food-search" type="text" value="${escapeAttr(state.query)}" oninput="onFoodSearch(this.value)"
+                  placeholder="搜索（如 鸡蛋 / 拿铁 / 麦片）" class="flex-1 min-w-0 bg-transparent outline-none text-xs font-medium" style="color:${p.textStrong}" />
+                ${state.query ? `<button onclick="onFoodSearch('')" class="cursor-pointer" style="color:${p.textMuted}">${ICO.close}</button>` : ''}
+              </div>
+              <button class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer" style="background:${p.accent}; color:${p.onAccent}">${ICO.search}</button>
+            </div>
+
+            <div class="flex gap-2 scroll-x-hide pb-0.5">
+              ${[['recent','最近'],['fav','收藏'],['custom','自建'],['all','全部']].map(([id, label]) => {
+                const active = state.source === id;
+                return `
+                  <button onclick="setSource('${id}')" class="px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition"
+                    style="background:${active ? p.accent : p.surfaceSubtle}; color:${active ? p.onAccent : p.textStrong}; border:1px solid ${active ? p.accent : p.border}">
+                    ${label}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="flex-1 flex min-h-0 overflow-hidden">
+            <!-- Persistent Left Category Rail -->
+            <div class="w-[68px] shrink-0 py-1.5 scroll-hide space-y-1" style="background:${p.surfaceSubtle}; border-right:1px solid ${p.border}; padding-bottom:100px;">
+              ${CATS.map(c => {
+                const active = state.cat === c.id;
+                return `
+                  <div class="px-1.5">
+                    <button onclick="setCat('${c.id}')" class="relative w-full min-h-[42px] px-1 py-2 rounded-[14px] flex items-center justify-center cursor-pointer transition"
+                      style="background:${active ? p.accentTint : 'transparent'}; color:${active ? p.accent : p.textMuted}; font-weight:${active ? 700 : 500}">
+                      ${active ? `<span class="absolute left-1 w-[3px] h-4 rounded-full" style="background:${p.accent}"></span>` : ''}
+                      <span class="text-xs px-1 text-center leading-tight">${c.label}</span>
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Right Food Items List -->
+            <div class="flex-1 px-2 py-1 scroll-hide space-y-2" style="padding-bottom:104px;">
+              ${foods.length === 0 ? `
+                <div class="py-10 text-center text-xs space-y-2.5" style="color:${p.textMuted}">
+                  <div>${state.source === 'custom' ? '暂无自建食物' : '当前筛选下暂无条目'}</div>
+                  <button onclick="openEditMode('create')" class="px-3.5 py-1.5 rounded-full font-bold cursor-pointer" style="background:${p.accentTint}; color:${p.accent}">+ 增加自定义食物</button>
+                </div>
+              ` : foods.map(f => {
+                const portionPreview = f.portions.slice(0, 3).map(pt => `${pt.label}${pt.amount}${pt.unit}`).join(' · ');
+                return `
+                  <div onclick="openMealDetail('${f.id}')" title="点卡片进入单独食物登记页" class="p-3 pr-1.5 rounded-[20px] flex items-center gap-1 cursor-pointer transition active:opacity-85" style="background:${p.surface}; border:1px solid ${p.border}">
+                    <div class="flex-1 min-w-0">
+                      <div class="text-sm font-bold leading-snug" style="color:${p.textStrong}">${f.name}</div>
+                      <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
+                        <span class="text-xs" style="color:${p.textMuted}">${f.brand}</span>
+                        ${f.pkg ? `<span class="px-1.5 py-0.5 rounded-[6px] font-semibold tabular-nums" style="background:${p.surfaceSubtle}; color:${p.textStrong}; font-size:10px">${f.pkg}</span>` : ''}
+                      </div>
+                      <div class="mt-1 flex flex-wrap items-center gap-1.5 tabular-nums">
+                        <span class="text-xs font-extrabold" style="color:${p.textStrong}">${f.kcal} kcal</span>
+                        <span class="text-xs" style="color:${p.textMuted}">/ 100 ${f.baseUnit}</span>
+                        ${portionPreview ? `<span class="px-1.5 py-0.5 rounded-[6px] truncate max-w-full" style="background:${p.accentTint}; color:${p.accent}; font-size:10px; font-weight:700">${portionPreview}</span>` : ''}
+                      </div>
+                      <div class="mt-1.5 flex flex-wrap items-center gap-2.5 tabular-nums" style="font-size:11px">
+                        <span class="inline-flex items-center gap-1"><i class="w-1.5 h-1.5 rounded-full inline-block" style="background:${p.carbs}"></i><b style="color:${p.carbs}">碳</b> <span style="color:${p.textMuted}">${f.c}</span></span>
+                        <span class="inline-flex items-center gap-1"><i class="w-1.5 h-1.5 rounded-full inline-block" style="background:${p.fat}"></i><b style="color:${p.fat}">脂</b> <span style="color:${p.textMuted}">${f.f}</span></span>
+                        <span class="inline-flex items-center gap-1"><i class="w-1.5 h-1.5 rounded-full inline-block" style="background:${p.protein}"></i><b style="color:${p.protein}">蛋</b> <span style="color:${p.textMuted}">${f.p}</span></span>
+                      </div>
+                    </div>
+                    <!-- Tap + opens glass portion/g/ml popup -->
+                    <button onclick="event.stopPropagation(); openQtySheet('${f.id}')" title="弹窗选择份量 / g / ml 登记"
+                      class="w-11 h-11 flex items-center justify-center shrink-0 cursor-pointer">
+                      <span class="w-9 h-9 rounded-full flex items-center justify-center transition active:scale-90" style="background:${p.accentTint}; color:${p.accent}">${ICO.plus}</span>
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Floating Glass Tray Footer -->
+          <div class="absolute left-3 right-3 bottom-2.5 z-20">
+            <div class="glass-regular rounded-[26px] overflow-hidden" style="${p.glassRegular}">
+              ${state.trayExpanded && st.count > 0 ? `
+                <div class="p-3 pb-2 space-y-2" style="border-bottom:1px solid ${p.border}">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold" style="color:${p.textStrong}">待记录清单</span>
+                    <button onclick="toggleTrayExpanded(false)" class="text-xs font-bold cursor-pointer" style="color:${p.accent}">收起</button>
+                  </div>
+                  <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs tabular-nums" style="background:${p.surfaceSubtle}">
+                    <span><b style="color:${p.carbs}">碳水</b> ${st.c} g</span>
+                    <span><b style="color:${p.fat}">脂肪</b> ${st.f} g</span>
+                    <span><b style="color:${p.protein}">蛋白</b> ${st.p} g</span>
+                  </div>
+                  <div class="max-h-36 scroll-hide space-y-1.5">
+                    ${state.tray.map((item, idx) => {
+                      const f = FOODS.find(x => x.id === item.foodId);
+                      if (!f) return '';
+                      const itemKcal = Math.round(f.kcal * item.baseAmount / 100);
+                      return `
+                        <div class="px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-2" style="background:${p.surface}; border:1px solid ${p.border}">
+                          <div class="min-w-0">
+                            <div class="text-xs font-bold truncate" style="color:${p.textStrong}">${f.name}</div>
+                            <div class="text-xs tabular-nums" style="font-size:11px; color:${p.textMuted}">${item.displayLabel} · ${itemKcal} kcal</div>
+                          </div>
+                          <button onclick="removeTray(${idx})" class="p-1 cursor-pointer" style="color:${p.textMuted}">${ICO.trash}</button>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              <div class="px-3 py-2 flex items-center gap-3">
+                <button onclick="toggleTrayExpanded()" class="flex-1 flex items-center gap-2.5 min-w-0 text-left cursor-pointer">
+                  <div class="relative shrink-0" style="color:${p.textStrong}">
+                    ${ICO.tray}
+                    ${st.count > 0 ? `<span class="absolute -top-1.5 -right-2 px-1.5 rounded-full text-[10px] font-bold tabular-nums" style="background:${p.accent}; color:${p.onAccent}">${st.count}</span>` : ''}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-extrabold truncate" style="color:${p.textStrong}">待记录清单</div>
+                    <div class="text-xs tabular-nums truncate" style="color:${p.textMuted}">${st.count > 0 ? `${st.kcal} kcal · 碳${st.c} 脂${st.f} 蛋${st.p}` : '点击食物右侧 + 快速选择份量'}</div>
+                  </div>
+                </button>
+                <button onclick="submitTray()" class="px-4 py-2.5 rounded-full text-xs font-extrabold shrink-0 cursor-pointer tabular-nums"
+                  style="background:${st.count > 0 ? p.accent : p.surfaceMuted}; color:${st.count > 0 ? p.onAccent : p.textMuted}">
+                  记录${st.count > 0 ? ` (${st.count})` : ''}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          ${state.qtyFoodId ? renderGlassQtySheet(p) : ''}
+          ${toastBanner(p)}
+        </div>
+      `;
+    }
+
+    // Shared Multi-Unit & Portion Editor Block (used in both Quick-Add Glass Sheet & Standalone MealDetail!)
+    function renderUnitPortionControl(p, ctx) {
+      // ctx: 'sheet' | 'detail'
+      const isSheet = ctx === 'sheet';
+      const f = FOODS.find(x => x.id === (isSheet ? state.qtyFoodId : state.detailFoodId)) || FOODS[0];
+      const mode = isSheet ? state.qtyMode : state.detailMode;
+      const portionId = isSheet ? state.qtyPortionId : state.detailPortionId;
+      const rawVal = isSheet ? state.qtyInput : state.detailQty;
+      const addingCustom = isSheet ? state.addingCustomPortion : state.detailAddingCustom;
+      const customName = isSheet ? state.customPortionName : state.detailCustomName;
+      const customVal = isSheet ? state.customPortionVal : state.detailCustomVal;
+      const customUnit = isSheet ? state.customPortionUnit : state.detailCustomUnit;
+
+      const calc = computeFoodAmount(f, mode, portionId, rawVal);
+      const selectedPortion = calc.portion;
+
+      const presets = mode === 'serving'
+        ? [0.5, 1, 1.5, 2, 3, 4]
+        : mode === 'ml'
+          ? [150, 250, 300, 380, 500]
+          : [30, 50, 100, 150, 200];
+
+      return `
+        <!-- 1) 3-Mode Unit Switcher: 份量 | g | ml + Meal Selector -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex-1 grid grid-cols-3 p-1 rounded-[16px] text-xs font-extrabold" style="background:${p.surfaceSubtle}; border:1px solid ${p.border}">
+            ${[
+              ['serving', '份量'],
+              ['g', '克 (g)'],
+              ['ml', '毫升 (ml)'],
+            ].map(([m, lbl]) => {
+              const active = mode === m;
+              return `
+                <button onclick="switchUnitMode('${ctx}', '${m}')" class="py-1.5 rounded-[12px] cursor-pointer transition"
+                  style="${active ? `background:${p.accent}; color:${p.onAccent}; box-shadow:0 2px 8px ${hexAlpha(p.accent, 0.28)}` : `color:${p.textMuted}`}">
+                  ${lbl}
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <button onclick="cycleMealType()" class="px-3 py-2 rounded-[16px] text-xs font-bold shrink-0 cursor-pointer"
+            style="background:${p.surface}; border:1px solid ${p.border}; color:${p.textStrong}">
+            ${MEALS[state.mealType]} ▾
+          </button>
+        </div>
+
+        <!-- 2) Portion Spec Selector (e.g. 小个 / 中个 / 大个 + 增加份量单位) when mode === 'serving' -->
+        ${mode === 'serving' ? `
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold" style="color:${p.textMuted}">选择规格（支持自建份量单位）</span>
+              ${selectedPortion && selectedPortion.custom ? `
+                <button onclick="deleteCustomPortion('${ctx}', '${selectedPortion.id}')" class="inline-flex items-center gap-1 font-bold cursor-pointer" style="color:${p.error}; font-size:11px">
+                  ${ICO.trash} <span>删除「${selectedPortion.label}」</span>
+                </button>
+              ` : ''}
+            </div>
+
+            <div class="flex flex-wrap gap-1.5">
+              ${f.portions.map(pt => {
+                const sel = selectedPortion && selectedPortion.id === pt.id;
+                return `
+                  <button onclick="selectPortionSpec('${ctx}', '${pt.id}')"
+                    class="px-2.5 py-1.5 rounded-[13px] text-xs flex items-center gap-1.5 cursor-pointer transition"
+                    style="background:${sel ? p.accentTint : p.surface}; border:1.5px solid ${sel ? p.accent : p.border}; color:${sel ? p.accent : p.textStrong}">
+                    <span class="font-extrabold">${pt.label}</span>
+                    <span class="tabular-nums" style="font-size:11px; color:${sel ? p.accent : p.textMuted}; opacity:0.9">${pt.amount}${pt.unit}</span>
+                  </button>
+                `;
+              }).join('')}
+
+              <button onclick="toggleCustomPortionCreator('${ctx}')"
+                class="px-2.5 py-1.5 rounded-[13px] text-xs font-bold flex items-center gap-1 cursor-pointer transition"
+                style="background:${addingCustom ? p.accent : 'transparent'}; color:${addingCustom ? p.onAccent : p.accent}; border:1.5px dashed ${p.accent}">
+                ${ICO.plusSm} <span>增加单位</span>
+              </button>
+            </div>
+
+            ${addingCustom ? `
+              <!-- Inline Custom Portion Creator Card -->
+              <div class="p-3 rounded-[18px] space-y-2.5" style="background:${p.surfaceSubtle}; border:1px solid ${p.accent}">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-extrabold" style="color:${p.textStrong}">新增自定义份量单位</span>
+                  <span style="font-size:11px; color:${p.textMuted}">保存后长期记住该规格</span>
+                </div>
+                <div class="grid grid-cols-12 gap-2">
+                  <input id="${ctx}-custom-name" type="text" value="${escapeAttr(customName)}"
+                    oninput="onCustomPortionField('${ctx}', 'name', this.value)"
+                    placeholder="规格名（如 土鸡蛋 / 满勺 / 1杯）"
+                    class="col-span-6 px-2.5 py-2 rounded-xl text-xs font-bold outline-none"
+                    style="background:${p.surface}; color:${p.textStrong}; border:1px solid ${p.border}" />
+                  <input id="${ctx}-custom-val" type="number" inputmode="decimal" value="${escapeAttr(customVal)}"
+                    oninput="onCustomPortionField('${ctx}', 'val', this.value)"
+                    placeholder="单份量"
+                    class="col-span-3 px-2.5 py-2 rounded-xl text-xs font-extrabold tabular-nums outline-none"
+                    style="background:${p.surface}; color:${p.textStrong}; border:1px solid ${p.border}" />
+                  <div class="col-span-3 inline-flex rounded-xl p-0.5 text-xs font-bold" style="background:${p.surface}; border:1px solid ${p.border}">
+                    ${['g','ml'].map(u => `
+                      <button onclick="onCustomPortionField('${ctx}', 'unit', '${u}')" class="flex-1 rounded-lg cursor-pointer"
+                        style="background:${customUnit===u ? p.accent : 'transparent'}; color:${customUnit===u ? p.onAccent : p.textMuted}">${u}</button>
+                    `).join('')}
+                  </div>
+                </div>
+                <div class="flex justify-end gap-2 text-xs">
+                  <button onclick="toggleCustomPortionCreator('${ctx}', false)" class="px-3 py-1 rounded-full font-bold cursor-pointer" style="color:${p.textMuted}">取消</button>
+                  <button onclick="saveCustomPortion('${ctx}')" class="px-3.5 py-1 rounded-full font-extrabold cursor-pointer" style="background:${p.accent}; color:${p.onAccent}">保存并选用</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
+
+        <!-- 3) Quantity / Weight / Volume Stepper + Numeric Input -->
+        <div class="flex items-center gap-2">
+          <div class="flex-1 px-2 py-1.5 rounded-[20px] flex items-center justify-between gap-2"
+            style="background:${p.surface}; border:1.6px solid ${p.accent}">
+            <button onclick="stepQty('${ctx}', -1)" title="减少"
+              class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition active:scale-90"
+              style="background:${p.surfaceSubtle}; color:${p.textStrong}">
+              ${ICO.minusSm}
+            </button>
+
+            <div class="flex-1 min-w-0 flex items-baseline justify-center gap-1.5">
+              <input id="${ctx}-qty-input" type="number" inputmode="decimal" value="${escapeAttr(rawVal)}"
+                oninput="onUnitQtyInput('${ctx}', this.value)"
+                class="w-20 text-center bg-transparent outline-none text-lg font-extrabold tabular-nums"
+                style="color:${p.textStrong}" />
+              <span class="text-xs font-extrabold truncate" style="color:${p.accent}">
+                ${mode === 'serving' ? (selectedPortion ? selectedPortion.label : '份') : mode}
+              </span>
+            </div>
+
+            <button onclick="stepQty('${ctx}', 1)" title="增加"
+              class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition active:scale-90"
+              style="background:${p.accentTint}; color:${p.accent}">
+              ${ICO.plusSm}
+            </button>
+          </div>
+        </div>
+
+        <!-- 4) Quick Presets Row + Save as Custom Portion Shortcut -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-1.5">
+            ${presets.map(pr => {
+              const active = Math.abs((parseFloat(rawVal) || 0) - pr) < 0.01;
+              const chipText = mode === 'serving'
+                ? `${pr} ${selectedPortion ? selectedPortion.label : '份'}`
+                : `${pr} ${mode}`;
+              return `
+                <button onclick="setQuickPreset('${ctx}', '${pr}')"
+                  class="px-2.5 py-1 rounded-full text-xs font-bold tabular-nums cursor-pointer transition"
+                  style="background:${active ? p.accent : p.surfaceSubtle}; color:${active ? p.onAccent : p.textStrong}">
+                  ${chipText}
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          ${mode !== 'serving' ? `
+            <button onclick="saveCurrentMassAsPortion('${ctx}')" title="把当前数值保存为常用份量单位"
+              class="px-2.5 py-1 rounded-full font-bold whitespace-nowrap shrink-0 cursor-pointer"
+              style="background:${p.accentTint}; color:${p.accent}; font-size:11px">
+              + 存为份量
+            </button>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    // Polished Glass Quick-Add Sheet (the exact component from user's screenshot!)
+    function renderGlassQtySheet(p) {
+      const f = FOODS.find(x => x.id === state.qtyFoodId);
+      if (!f) return '';
+      const calc = computeFoodAmount(f, state.qtyMode, state.qtyPortionId, state.qtyInput);
+
+      return `
+        <div class="absolute inset-0 bg-black/40 z-30 flex items-end" onclick="if(event.target===this) closeQtySheet()">
+          <div class="glass-sheet w-full rounded-t-[30px] overflow-hidden max-h-[88%] flex flex-col" style="${p.glassSheet}">
+            <div class="pt-2.5 pb-1 flex justify-center shrink-0">
+              <div class="w-9 h-1 rounded-full" style="background:${hexAlpha(p.textMuted, 0.32)}"></div>
+            </div>
+
+            <div class="px-4 pt-1 pb-5 space-y-3 scroll-hide">
+              <!-- Title & Close -->
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-lg font-extrabold leading-snug" style="color:${p.textStrong}">${f.name}</div>
+                  <div class="text-xs mt-0.5" style="color:${p.textMuted}">${f.brand}${f.pkg ? ` · ${f.pkg}` : ''}</div>
+                </div>
+                <button onclick="closeQtySheet()" class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
+                  style="background:${p.surfaceSubtle}; color:${p.textMuted}">${ICO.close}</button>
+              </div>
+
+              <!-- Balanced Energy + Live Conversion Pill -->
+              <div class="flex items-baseline justify-between gap-2">
+                <div class="flex items-baseline gap-2">
+                  <span class="text-2xl font-extrabold tabular-nums leading-none" style="color:${p.accent}">${calc.kcal} kcal</span>
+                  <span class="text-xs font-semibold tabular-nums" style="color:${p.textMuted}">${calc.summaryLabel}</span>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums shrink-0"
+                  style="background:${p.accentTint}; color:${p.accent}">${calc.equivText}</span>
+              </div>
+
+              <!-- 3-Column Macro Cards -->
+              <div class="grid grid-cols-3 gap-2 text-center">
+                ${[['碳水', calc.c, p.carbs], ['脂肪', calc.f, p.fat], ['蛋白质', calc.p, p.protein]].map(([l, v, col]) => `
+                  <div class="py-2 px-2 rounded-[15px]" style="background:${hexAlpha(p.surface, p.isDark ? 0.80 : 0.85)}; border:1px solid ${p.border}">
+                    <div class="flex items-center justify-center gap-1 text-xs font-bold" style="color:${col}">
+                      <span class="w-1.5 h-1.5 rounded-full" style="background:${col}"></span>${l}
+                    </div>
+                    <div class="text-sm font-extrabold tabular-nums mt-0.5" style="color:${p.textStrong}">${v} g</div>
+                  </div>
+                `).join('')}
+              </div>
+
+              <!-- Unified Portion / g / ml + Spec + Stepper + Custom Portion Creator -->
+              ${renderUnitPortionControl(p, 'sheet')}
+
+              <!-- Primary & Secondary Actions -->
+              <div class="flex gap-2 pt-1">
+                <button onclick="openMealDetailFromSheet()" class="px-4 py-3 rounded-full text-xs font-bold cursor-pointer shrink-0"
+                  style="background:${p.surfaceSubtle}; color:${p.textStrong}; border:1px solid ${p.border}">
+                  完整详情
+                </button>
+                <button onclick="confirmQtyAdd()" class="flex-1 py-3 rounded-full text-sm font-extrabold cursor-pointer tabular-nums transition active:scale-98"
+                  style="background:${p.accent}; color:${p.onAccent}">
+                  确认份量 · 加入清单
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 3. STANDALONE MEAL DETAIL / REGISTRATION SCREEN (MealDetailScreen)
+    function renderMealDetail(p) {
+      const f = FOODS.find(x => x.id === state.detailFoodId) || FOODS[0];
+      const calc = computeFoodAmount(f, state.detailMode, state.detailPortionId, state.detailQty);
+      const r = calc.ratio;
+      const fmt = (x) => fmt1(x * r);
+      const afterTodayKcal = 1240 + calc.kcal;
+      const pctOfBudget = Math.min(100, Math.round((afterTodayKcal / 1900) * 100));
+
+      return `
+        <div class="relative flex-1 flex flex-col overflow-hidden" style="background:${p.ambientGradient}">
+          <div class="glass-subtle shrink-0 z-10" style="${p.glassSubtle}">
+            ${statusBar(p)}
+            <div class="px-3.5 py-2 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <button onclick="setScreen('addMeal')" class="p-1 cursor-pointer" style="color:${p.textStrong}">${ICO.back}</button>
+                <span class="text-base font-extrabold truncate" style="color:${p.textStrong}">单独食物登记</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <button onclick="toggleFavDetail('${f.id}')" title="收藏" class="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer" style="color:${f.fav ? p.carbs : p.textMuted}">
+                  ${f.fav ? ICO.starFill : ICO.star}
+                </button>
+                <button onclick="openEditForFood('${f.id}')" title="修改食物营养成分与常用份量" class="px-2.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 cursor-pointer" style="background:${p.accentTint}; color:${p.accent}">
+                  ${ICO.edit} <span>改营养/单位</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex-1 scroll-hide px-4 pt-3 space-y-3" style="padding-bottom:96px;">
+            <!-- Food Identity Header -->
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${f.basis ? `<span class="px-2 py-0.5 rounded-md text-xs font-bold" style="background:${p.accentTint}; color:${p.accent}">${f.basis}</span>` : ''}
+                <span class="px-2 py-0.5 rounded-md text-xs font-bold tabular-nums" style="background:${p.surfaceSubtle}; color:${p.textMuted}">基准：每 100 ${f.baseUnit} · ${f.kcal} kcal</span>
+                ${f.pkg ? `<span class="px-2 py-0.5 rounded-md text-xs font-bold tabular-nums" style="background:${p.surfaceSubtle}; color:${p.textMuted}">${f.pkg}</span>` : ''}
+              </div>
+              <h2 class="text-xl font-extrabold leading-snug pt-0.5" style="color:${p.textStrong}">${f.name}</h2>
+              <div class="text-xs" style="color:${p.textMuted}">${f.brand}</div>
+            </div>
+
+            <!-- Multi-Unit (份量 / g / ml) & Portion Spec Editor Card -->
+            <div class="p-4 rounded-[24px] space-y-3" style="background:${p.surface}; border:1px solid ${p.border}; box-shadow:${p.shadow}">
+              ${renderUnitPortionControl(p, 'detail')}
+            </div>
+
+            <!-- Energy & Daily Budget Impact Card -->
+            <div class="p-4 rounded-[24px] space-y-3" style="background:${p.surface}; border:1px solid ${p.border}">
+              <div class="flex items-baseline justify-between">
+                <div>
+                  <span class="text-2xl font-extrabold tabular-nums" style="color:${p.accent}">${calc.kcal} kcal</span>
+                  <span class="text-xs tabular-nums ml-1.5" style="color:${p.textMuted}">${calc.summaryLabel}</span>
+                </div>
+                <span class="text-xs font-bold tabular-nums" style="color:${p.textMuted}">占今日预算 ${Math.round(calc.kcal/1900*100)}%</span>
+              </div>
+
+              <div class="p-2.5 rounded-2xl space-y-1.5" style="background:${p.surfaceSubtle}">
+                <div class="flex items-center justify-between text-xs tabular-nums">
+                  <span style="color:${p.textMuted}">计入后今日总摄入</span>
+                  <span class="font-bold" style="color:${p.textStrong}">${afterTodayKcal} / 1,900 kcal</span>
+                </div>
+                <div class="h-2 rounded-full overflow-hidden flex" style="background:${p.surfaceMuted}">
+                  <div style="width:${Math.round(1240/1900*100)}%; background:${p.textMuted}; opacity:0.35"></div>
+                  <div class="bar-transition" style="width:${Math.max(0, pctOfBudget - Math.round(1240/1900*100))}%; background:${p.accent}"></div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2 text-center">
+                ${[['碳水', calc.c, p.carbs], ['脂肪', calc.f, p.fat], ['蛋白质', calc.p, p.protein]].map(([l, v, col]) => `
+                  <div class="p-2.5 rounded-2xl" style="background:${p.surfaceSubtle}">
+                    <div class="text-xs font-bold" style="color:${col}">${l}</div>
+                    <div class="text-sm font-extrabold tabular-nums mt-0.5" style="color:${p.textStrong}">${v} g</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Detailed Nutrition Facts Table Card -->
+            <div class="rounded-[24px] overflow-hidden" style="background:${p.surface}; border:1px solid ${p.border}">
+              <div class="px-4 py-2.5 flex items-center justify-between" style="background:${p.surfaceSubtle}; border-bottom:1px solid ${p.border}">
+                <span class="text-xs font-extrabold" style="color:${p.textStrong}">营养成分明细（${calc.equivText}）</span>
+                <button onclick="openEditForFood('${f.id}')" class="text-xs font-bold cursor-pointer" style="color:${p.accent}">修正数值</button>
+              </div>
+              <div class="text-xs tabular-nums">
+                ${[
+                  ['热量', `${calc.kcal} kcal`],
+                  ['碳水化合物', `${calc.c} g`],
+                  ['其中：糖', `${fmt(f.sugar)} g`],
+                  ['膳食纤维', `${fmt(f.fiber)} g`],
+                  ['脂肪', `${calc.f} g`],
+                  ['其中：饱和脂肪', `${fmt(f.satFat)} g`],
+                  ['蛋白质', `${calc.p} g`],
+                  ['钠', `${Math.round(f.sodium * r)} mg`],
+                ].map(([k, v], i) => `
+                  <div class="px-4 py-2.5 flex items-center justify-between" style="${i > 0 ? `border-top:1px solid ${p.border}` : ''}">
+                    <span style="color:${k.startsWith('其中') ? p.textMuted : p.textStrong}; ${k.startsWith('其中') ? 'padding-left:10px' : 'font-weight:700'}">${k}</span>
+                    <span class="font-bold" style="color:${p.textStrong}">${v}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="absolute left-3 right-3 bottom-2.5 z-20">
+            <div class="glass-regular rounded-[26px] p-2 pl-4 flex items-center justify-between gap-3" style="${p.glassRegular}">
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold tabular-nums truncate" style="color:${p.textStrong}">${calc.kcal} kcal · ${calc.summaryLabel}</div>
+                <div class="text-xs" style="color:${p.textMuted}; font-size:11px">将加入「${MEALS[state.mealType]}」</div>
+              </div>
+              <button onclick="addDetailToTray()" class="px-5 py-2.5 rounded-full text-xs font-extrabold shrink-0 cursor-pointer" style="background:${p.accent}; color:${p.onAccent}">
+                加入待记清单
+              </button>
+            </div>
+          </div>
+          ${toastBanner(p)}
+        </div>
+      `;
+    }
+
+    // 4. AI FOOD RECOGNITION SCREEN (BulkAddScreen — with Portion / g / ml support per row!)
+    function renderAiScan(p) {
+      let totalKcal = 0, checkedCount = 0;
+      for (const row of state.aiRows) {
+        if (!row.checked) continue;
+        checkedCount++;
+        const amt = row.mode === 'serving' ? (parseFloat(row.qty) || 0) * row.portionAmt : (parseFloat(row.qty) || 0);
+        totalKcal += Math.round(amt * row.kcalPer100 / 100);
+      }
+
+      return `
+        <div class="relative flex-1 flex flex-col overflow-hidden" style="background:${p.ambientGradient}">
+          <div class="glass-subtle shrink-0 z-10" style="${p.glassSubtle}">
+            ${statusBar(p)}
+            <div class="px-3.5 py-2 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <button onclick="setScreen('addMeal')" class="p-1 cursor-pointer" style="color:${p.textStrong}">${ICO.back}</button>
+                <span class="text-base font-extrabold truncate" style="color:${p.textStrong}">AI 食物识别</span>
+              </div>
+              <button onclick="cycleMealType()" class="px-3 py-1 rounded-full text-xs font-bold cursor-pointer" style="background:${p.accentTint}; color:${p.accent}">
+                ${MEALS[state.mealType]} ▾
+              </button>
+            </div>
+          </div>
+
+          <div class="flex-1 scroll-hide px-4 pt-3 space-y-3" style="padding-bottom:98px;">
+            <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl text-xs font-bold" style="background:${p.surfaceSubtle}; border:1px solid ${p.border}">
+              <button onclick="setAiTab('photo')" class="py-2 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+                style="background:${state.aiTab==='photo' ? p.surface : 'transparent'}; color:${state.aiTab==='photo' ? p.accent : p.textMuted}">
+                ${ICO.camera} <span>拍照识餐</span>
+              </button>
+              <button onclick="setAiTab('text')" class="py-2 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+                style="background:${state.aiTab==='text' ? p.surface : 'transparent'}; color:${state.aiTab==='text' ? p.accent : p.textMuted}">
+                ${ICO.sparkle} <span>描述 / 语音</span>
+              </button>
+            </div>
+
+            ${state.aiTab === 'photo' ? `
+              <div class="p-3.5 rounded-[22px] flex items-center gap-3.5" style="background:${p.surface}; border:1px solid ${p.border}">
+                <div class="w-16 h-16 rounded-2xl flex flex-col items-center justify-center shrink-0" style="background:${p.surfaceSubtle}; border:1px dashed ${p.border}; color:${p.accent}">
+                  ${ICO.camera}
+                  <span style="font-size:10px" class="font-bold mt-1">餐盘照片</span>
+                </div>
+                <div class="flex-1 min-w-0 space-y-1.5">
+                  <div class="text-xs font-bold" style="color:${p.textStrong}">已拍摄并完成视觉估算</div>
+                  <div class="text-xs" style="color:${p.textMuted}">每项均支持切换「份量 / g / ml」或点开微调规格。</div>
+                  <div class="flex gap-2">
+                    <button onclick="showToast('重新拍照识别')" class="px-3 py-1 rounded-full text-xs font-bold cursor-pointer" style="background:${p.accentTint}; color:${p.accent}">重拍识别</button>
+                    <button onclick="showToast('从相册选择')" class="px-3 py-1 rounded-full text-xs font-bold cursor-pointer" style="background:${p.surfaceSubtle}; color:${p.textStrong}">相册</button>
+                  </div>
+                </div>
+              </div>
+            ` : `
+              <div class="p-3.5 rounded-[22px] space-y-2.5" style="background:${p.surface}; border:1px solid ${p.border}">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold" style="color:${p.textStrong}">自然语言描述（自动识别个/杯/g/ml）</span>
+                  <button onclick="showToast('正在监听语音输入...')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold cursor-pointer" style="background:${p.accentTint}; color:${p.accent}">
+                    ${ICO.mic} <span>语音输入</span>
+                  </button>
+                </div>
+                <textarea rows="2" oninput="state.aiText=this.value" class="w-full p-2.5 rounded-xl text-xs outline-none resize-none"
+                  style="background:${p.surfaceSubtle}; color:${p.textStrong}; border:1px solid ${p.border}">${escapeHtml(state.aiText)}</textarea>
+                <div class="flex justify-end">
+                  <button onclick="showToast('已按份量与液体毫升重新解析')" class="px-4 py-1.5 rounded-full text-xs font-bold cursor-pointer" style="background:${p.accent}; color:${p.onAccent}">
+                    更新识别结果
+                  </button>
+                </div>
+              </div>
+            `}
+
+            <div class="px-3.5 py-2 rounded-2xl flex items-center gap-2 text-xs" style="background:${p.accentTint}; color:${p.accent}">
+              ${ICO.sparkle}
+              <span class="font-semibold">AI 识别条目：点单位胶囊可在「份量 / g / ml」间切换</span>
+            </div>
+
+            <div class="rounded-[24px] overflow-hidden" style="background:${p.surface}; border:1px solid ${p.border}">
+              ${state.aiRows.map((row, idx) => {
+                const amt = row.mode === 'serving' ? (parseFloat(row.qty) || 0) * row.portionAmt : (parseFloat(row.qty) || 0);
+                const rowKcal = Math.round(amt * row.kcalPer100 / 100);
+                const unitBadge = row.mode === 'serving' ? row.portionLabel : row.mode;
+                return `
+                  <div class="px-3.5 py-3 space-y-2" style="${idx > 0 ? `border-top:1px solid ${p.border}` : ''}; opacity:${row.checked ? 1 : 0.55}">
+                    <div class="flex items-start gap-2.5">
+                      <button onclick="toggleAiRow(${row.id})" class="w-5 h-5 mt-0.5 rounded-md flex items-center justify-center shrink-0 cursor-pointer"
+                        style="background:${row.checked ? p.accent : 'transparent'}; border:1.5px solid ${row.checked ? p.accent : p.textMuted}; color:${p.onAccent}">
+                        ${row.checked ? ICO.check : ''}
+                      </button>
+                      <div class="flex-1 min-w-0">
+                        <div class="text-sm font-bold leading-snug" style="color:${p.textStrong}">${row.name}</div>
+                        <div class="text-xs mt-0.5 tabular-nums" style="color:${p.textMuted}">${row.sub} · 折合 ${Math.round(amt)} ${row.baseUnit}</div>
+                      </div>
+                      <span class="text-sm font-extrabold tabular-nums shrink-0" style="color:${p.textStrong}">${rowKcal} kcal</span>
+                    </div>
+
+                    <div class="pl-7 flex items-center justify-between gap-2">
+                      <div class="flex items-center gap-1.5">
+                        <div class="w-16 px-2.5 py-1 rounded-xl flex items-center" style="background:${p.surfaceSubtle}; border:1px solid ${p.border}">
+                          <input type="number" value="${escapeAttr(row.qty)}" oninput="updateAiQty(${row.id}, this.value)"
+                            class="w-full bg-transparent outline-none text-xs font-extrabold tabular-nums text-center" style="color:${p.textStrong}" />
+                        </div>
+                        <button onclick="cycleAiRowMode(${row.id})" title="点击切换 份量 / g / ml"
+                          class="px-2.5 py-1 rounded-xl text-xs font-bold cursor-pointer"
+                          style="background:${p.accentTint}; color:${p.accent}">
+                          ${unitBadge} ▾
+                        </button>
+                      </div>
+                      <button onclick="openQtySheetFromAi('${row.foodId}')" class="text-xs font-bold cursor-pointer" style="color:${p.accent}">细调规格</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="absolute left-3 right-3 bottom-2.5 z-20">
+            <div class="glass-regular rounded-[26px] p-2 pl-4 flex items-center justify-between gap-3" style="${p.glassRegular}">
+              <div>
+                <div class="text-xs font-extrabold tabular-nums" style="color:${p.textStrong}">已选 ${checkedCount} 项 · ${totalKcal} kcal</div>
+                <div style="font-size:11px; color:${p.textMuted}">将登记到「${MEALS[state.mealType]}」</div>
+              </div>
+              <button onclick="confirmAiBatch(${checkedCount}, ${totalKcal})" class="px-5 py-2.5 rounded-full text-xs font-extrabold cursor-pointer" style="background:${p.accent}; color:${p.onAccent}">
+                确认并加入清单
+              </button>
+            </div>
+          </div>
+          ${toastBanner(p)}
+        </div>
+      `;
+    }
+
+    // 5. NUTRITION LABEL SCANNER & REVIEW SCREEN (NutritionLabelScreen — supports per 100g / 100ml / per serving)
+    function renderLabelScan(p) {
+      const f = state.labelFields;
+      return `
+        <div class="relative flex-1 flex flex-col overflow-hidden" style="background:${p.ambientGradient}">
+          <div class="glass-subtle shrink-0 z-10" style="${p.glassSubtle}">
+            ${statusBar(p)}
+            <div class="px-3.5 py-2 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <button onclick="setScreen('addMeal')" class="p-1 cursor-pointer" style="color:${p.textStrong}">${ICO.back}</button>
+                <span class="text-base font-extrabold truncate" style="color:${p.textStrong}">营养成分表识别</span>
+              </div>
+              <button onclick="showToast('重新拍摄包装背面成分表')" class="px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer" style="background:${p.accentTint}; color:${p.accent}">重拍</button>
+            </div>
+          </div>
+
+          <div class="flex-1 scroll-hide px-4 pt-3 space-y-3" style="padding-bottom:98px;">
+            <div class="p-3.5 rounded-[22px] flex items-center gap-3.5" style="background:${p.surface}; border:1px solid ${p.border}">
+              <div class="w-16 h-20 rounded-xl p-1.5 flex flex-col justify-between shrink-0" style="background:${p.surfaceSubtle}; border:1px solid ${p.border}">
+                <div class="text-[9px] font-extrabold leading-none" style="color:${p.textStrong}">营养成分表</div>
+                <div class="space-y-1">
+                  <div class="h-1 w-full rounded" style="background:${p.border}"></div>
+                  <div class="h-1 w-4/5 rounded" style="background:${p.border}"></div>
+                  <div class="h-1 w-full rounded" style="background:${p.border}"></div>
+                  <div class="h-1 w-3/4 rounded" style="background:${p.border}"></div>
+                </div>
+                <div class="text-[8px] tabular-nums" style="color:${p.textMuted}">每${state.labelBasisQty}${state.labelBasisUnit}</div>
+              </div>
+              <div class="flex-1 min-w-0 space-y-1">
+                <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold" style="background:${p.accentTint}; color:${p.accent}">
+                  ${ICO.docScan} <span>已识别包装成分表</span>
+                </div>
+                <div class="text-xs leading-relaxed" style="color:${p.textMuted}">支持包装按「每 100g / 100ml」或「每份」标示，自动生成单份规格方便后续按份登记。</div>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-[24px] space-y-3" style="background:${p.surface}; border:1px solid ${p.border}">
+              <div class="text-xs font-extrabold" style="color:${p.textMuted}">1. 识别信息、计量单位与单份规格</div>
+              <div class="space-y-2.5">
+                <div>
+                  <label class="text-xs font-bold" style="color:${p.textMuted}">食物名称</label>
+                  <input type="text" value="${escapeAttr(f.name)}" class="mt-1 w-full px-3 py-2 rounded-2xl text-sm font-bold outline-none" style="background:${p.surfaceSubtle}; color:${p.textStrong}; border:1px solid ${p.border}" />
+                </div>
+                <div class="grid grid-cols-12 gap-2 items-end">
+                  <div class="col-span-5">
+                    <label class="text-xs font-bold" style="color:${p.textMuted}">标签基准量</label>
+                    <input type="number" value="${escapeAttr(state.labelBasisQty)}" oninput="state.labelBasisQty=this.value; render()" class="mt-1 w-full px-3 py-2 rounded-2xl text-sm font-bold tabular-nums outline-none" style="background:${p.surfaceSubtle}; color:${p.textStrong}; border:1px solid ${p.border}" />
+                  </div>
+                  <div class="col-span-7 flex gap-1">
+                    ${[['g','克 (g)'], ['ml','毫升 (ml)'], ['份','按每份']].map(([u, lbl]) => `
+                      <button onclick="setLabelBasisUnit('${u}')" class="flex-1 py-2 rounded-2xl text-xs font-bold cursor-pointer"
+                        style="background:${state.labelBasisUnit===u ? p.accent : p.surfaceSubtle}; color:${state.labelBasisUnit===u ? p.onAccent : p.textStrong}">${lbl}</button>
+                    `).join('')}
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 pt-0.5">
+                  <div>
+                    <label class="text-xs font-bold" style="color:${p.textMuted}">附带常用份量名</label>
+                    <input type="text" value="${escapeAttr(state.labelServingName)}" class="mt-1 w-full px-3 py-1.5 rounded-xl text-xs font-bold outline-none" style="background:${p.surfaceSubtle}; color:${p.textStrong}; border:1px solid ${p.border}" />
+                  </div>
+                  <div>
+                    <label class="text-xs font-bold" style="color:${p.textMuted}">单份对应克/毫升</label>
+                    <div class="mt-1 px-3 py-1.5 rounded-xl flex items-center justify-between" style="background:${p.surfaceSubtle}; border:1px solid ${p.border}">
+                      <input type="number" value="${escapeAttr(state.labelServingQty)}" class="w-full bg-transparent text-xs font-extrabold tabular-nums outline-none" style="color:${p.textStrong}" />
+                      <span class="text-xs" style="color:${p.textMuted}">${state.labelBasisUnit === 'ml' ? 'ml' : 'g'}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-[24px] space-y-3" style="background:${p.surface}; border:1px solid ${p.border}">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold" style="color:${p.textMuted}">2. 核对营养成分（每 ${state.labelBasisQty} ${state.labelBasisUnit}）</span>
+                <div class="inline-flex rounded-full p-0.5 text-xs font-bold" style="background:${p.surfaceSubtle}">
+                  ${['kcal','kJ'].map(eu => `
+                    <button onclick="state.labelEnergyUnit='${eu}'; render()" class="px-2.5 py-0.5 rounded-full cursor-pointer"
+                      style="background:${state.labelEnergyUnit===eu ? p.accent : 'transparent'}; color:${state.labelEnergyUnit===eu ? p.onAccent : p.textMuted}">${eu}</button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5 tabular-nums">
+                ${[
+                  ['能量', f.energy, state.labelEnergyUnit, p.accent],
+                  ['蛋白质', f.protein, 'g', p.protein],
+                  ['脂肪', f.fat, 'g', p.fat],
+                  ['碳水化合物', f.carbs, 'g', p.carbs],
+                  ['膳食纤维', f.fiber, 'g', p.textMuted],
+                  ['钠', f.sodium, 'mg', p.textMuted],
+                ].map(([label, val, unit, dot]) => `
+                  <div class="p-2.5 rounded-2xl" style="background:${p.surfaceSubtle}; border:1px solid ${p.border}">
+                    <div class="flex items-center gap-1.5 text-xs font-bold" style="color:${p.textMuted}">
+                      <span class="w-1.5 h-1.5 rounded-full" style="background:${dot}"></span>${label}
+                    </div>
+                    <div class="mt-1 flex items-baseline justify-between">
+                      <span class="text-base font-extrabold" style="color:${p.textStrong}">${val}</span>
+                      <span class="text-xs" style="color:${p.textMuted}">${unit}</span>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="absolute left-3 right-3 bottom-2.5 z-20">
+            <div class="glass-regular rounded-[26px] p-2 flex items-center gap-2" style="${p.glassRegular}">
+              <button onclick="showToast('已保存成分表与常用份量单位，带入食物库')" class="w-full py-3 rounded-full text-sm font-extrabold cursor-pointer" style="background:${p.accent}; color:${p.onAccent}">
+                保存食物并选择份量登记
+              </button>
+            </div>
+          </div>
+          ${toastBanner(p)}
+        </div>
+      `;
+    }
+
+    // 6. ADD FOOD & EDIT NUTRITION SCREEN (EditMealScreen — Unified 100g/ml default + custom basis auto-normalization in BOTH Simple & Complex modes!)
+    function renderEditMeal(p) {
+      const isCreate = state.editMode === 'create';
+      const isSimple = state.editFormMode === 'simple';
+      const f = state.editFields;
+      const baseNum = parseFloat(f.baseQty);
+      const validBase = baseNum && baseNum > 0 ? baseNum : 100;
+      const factorTo100 = 100 / validBase;
+      const isCustomBasis = Math.abs(validBase - 100) > 0.001;
+      const normKcal = Math.round((parseFloat(f.kcal) || 0) * factorTo100 * 10) / 10;
+      const normC = fmt1((parseFloat(f.carbs) || 0) * factorTo100);
+      const normF = fmt1((parseFloat(f.fat) || 0) * factorTo100);
+      const normP = fmt1((parseFloat(f.protein) || 0) * factorTo100);
+
+      return `
+        <div class="relative flex-1 flex flex-col overflow-hidden" style="background:${p.ambientGradient}">
+          <div class="glass-subtle shrink-0 z-10" style="${p.glassSubtle}">
+            ${statusBar(p)}
+            <div class="px-3.5 py-2 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <button onclick="setScreen('mealDetail')" class="p-1 cursor-pointer" style="color:${p.textStrong}">${ICO.back}</button>
+                <span class="text-base font-extrabold truncate" style="color:${p.textStrong}">${isCreate ? '增加自定义食物' : '修改食物与营养成分'}</span>
+              </div>
+              <button onclick="saveEditMealForm()" class="px-4 py-1.5 rounded-full text-xs font-extrabold cursor-pointer" style="background:${p.accent}; color:${p.onAccent}">
+                保存入库
+              </button>
+            </div>
+          </div>
+
+          <div class="flex-1 scroll-hide px-4 pt-3 space-y-3" style="padding-bottom:36px;">
+            <div class="flex items-center justify-between gap-2">
+              <div class="inline-flex rounded-full p-0.5 text-xs font-bold" style="background:${p.surfaceSubtle}; border:1px solid ${p.border}">
+                <button onclick="openEditMode('create')" class="px-3 py-1 rounded-full cursor-pointer" style="background:${isCreate ? p.accent : 'transparent'}; color:${isCreate ? p.onAccent : p.textMuted}">增加食物</button>
+                <button onclick="openEditMode('edit')" class="px-3 py-1 rounded-full cursor-pointer" style="background:${!isCreate ? p.accent : 'transparent'}; color:${!isCreate ? p.onAccent : p.textMuted}">修改营养</button>
+              </div>
+              <div class="inline-flex rounded-full p-0.5 text-xs font-bold" style="background:${p.surfaceSubtle}; border:1px solid ${p.border}">
+                <button onclick="state.editFormMode='simple'; render()" class="px-2.5 py-1 rounded-full cursor-pointer" style="background:${isSimple ? p.surface : 'transparent'}; color:${isSimple ? p.accent : p.textMuted}">极简模式</button>
+                <button onclick="state.editFormMode='advanced'; render()" class="px-2.5 py-1 rounded-full cursor-pointer" style="background:${!isSimple ? p.surface : 'transparent'}; color:${!isSimple ? p.accent : p.textMuted}">复杂模式</button>
+              </div>
+            </div>
+
+            <!-- Photo Tile + Basic Info -->
+            <div class="p-4 rounded-[24px] space-y-2.5" style="background:${p.surface}; border:1px solid ${p.border}">
+              <div class="flex items-center gap-3">
+                <button onclick="showToast('上传或拍摄食物实拍图')" class="w-16 h-16 rounded-2xl flex flex-col items-center justify-center shrink-0 cursor-pointer" style="background:${p.surfaceSubtle}; border:1px dashed ${p.border}; color:${p.accent}">
+                  ${ICO.camera}
+                  <span style="font-size:10px" class="font-bold mt-1">${isCreate ? '添加图片' : '更换图片'}</span>
+                </button>
+                <div class="flex-1 min-w-0 space-y-2">
+                  <input id="edit-name-in" type="text" value="${escapeAttr(f.name)}" oninput="state.editFields.name=this.value" placeholder="食物名称（必填，如 烘焙坚果麦片）"
+                    class="w-full px-3 py-2 rounded-xl text-sm font-bold outline-none" style="background:${p.surfaceSubtle}; color:${p.textStrong}; border:1px solid ${p.border}" />
+                  <input id="edit-brand-in" type="text" value="${escapeAttr(f.brand)}" oninput="state.editFields.brand=this.value" placeholder="品牌或备注（可选，如 低糖袋装）"
+                    class="w-full px-3 py-1.5 rounded-xl text-xs font-medium outline-none" style="background:${p.surfaceSubtle}; color:${p.textStrong}; border:1px solid ${p.border}" />
+                </div>
+              </div>
+              ${!isSimple ? `
+                <div class="px-3 py-1.5 rounded-xl flex items-center justify-between gap-2" style="background:${p.surfaceSubtle}; border:1px solid ${p.border}">
+                  <input id="edit-barcode-in" type="text" value="${escapeAttr(f.barcode)}" oninput="state.editFields.barcode=this.value" placeholder="条形码（可选，扫码后直接调出）"
+                    class="flex-1 min-w-0 bg-transparent outline-none text-xs tabular-nums" style="color:${p.textStrong}" />
+                  <button onclick="showToast('扫描包装条码')" class="p-1 rounded-lg cursor-pointer" style="color:${p.accent}">${ICO.scan}</button>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- ALWAYS VISIBLE IN BOTH SIMPLE & COMPLEX MODES: Base Unit + Nutrition Label Reference Basis (Defaults to 100g/ml, supports e.g. 30g -> auto-convert to 100g!) -->
+            <div class="p-4 rounded-[24px] space-y-2.5" style="background:${p.surface}; border:1px solid ${p.border}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold" style="color:${p.textStrong}">营养成分表计算基准（默认 100${state.editUnit}）</span>
+                <div class="inline-flex rounded-full p-0.5 text-xs font-bold" style="background:${p.surfaceSubtle}; border:1px solid ${p.border}">
+                  ${[['g', '固态 (g)'], ['ml', '液态 (ml)']].map(([u, lbl]) => `
+                    <button onclick="setEditBaseUnit('${u}')" class="px-2.5 py-0.5 rounded-full cursor-pointer"
+                      style="background:${state.editUnit===u ? p.accent : 'transparent'}; color:${state.editUnit===u ? p.onAccent : p.textMuted}">${lbl}</button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <div class="flex-1 px-3 py-2 rounded-2xl flex items-center justify-between" style="background:${p.surfaceSubtle}; border:1.5px solid ${isCustomBasis ? p.accent : p.border}">
+                  <span class="text-xs font-bold" style="color:${p.textMuted}">每</span>
+                  <input id="edit-base-qty" type="number" inputmode="decimal" value="${escapeAttr(f.baseQty)}"
+                    oninput="onEditBasisInput(this.value)"
+                    class="w-20 text-center bg-transparent outline-none text-base font-extrabold tabular-nums"
+                    style="color:${p.textStrong}" />
+                  <span class="text-xs font-extrabold" style="color:${p.accent}">${state.editUnit}</span>
+                </div>
+                <div class="flex gap-1">
+                  ${['100', '30', '50'].map(preset => {
+                    const active = String(validBase) === preset;
+                    return `
+                      <button onclick="onEditBasisInput('${preset}')" class="px-2.5 py-2 rounded-xl text-xs font-bold tabular-nums cursor-pointer"
+                        style="background:${active ? p.accent : p.surfaceSubtle}; color:${active ? p.onAccent : p.textStrong}">
+                        ${preset}${state.editUnit}
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+
+              <div class="text-[11px] leading-relaxed" style="color:${p.textMuted}">
+                若包装成分表按 <b>30${state.editUnit}</b> 标注，直接改为 <b>30</b> 并照抄表中数值，保存时食物库<b>自动折算成标准 100${state.editUnit}</b> 存储。
+              </div>
+            </div>
+
+            <!-- Core Energy & Macros Editor (Always per f.baseQty, normalized to 100g/ml on save!) -->
+            <div class="p-4 rounded-[24px] space-y-3" style="background:${p.surface}; border:1px solid ${p.border}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold" style="color:${p.textStrong}">
+                  核心营养成分（按每 ${validBase} ${state.editUnit} 填写）
+                </span>
+                <span class="px-2 py-0.5 rounded-full font-bold tabular-nums" style="font-size:10px; background:${p.accentTint}; color:${p.accent}">
+                  ${isCustomBasis ? `×${factorTo100.toFixed(2).replace(/\.00$/, '')} 自动归百` : `标准 100${state.editUnit}`}
+                </span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5 tabular-nums">
+                ${[
+                  [`热量 (kcal/${validBase}${state.editUnit})`, f.kcal, 'kcal', p.accent],
+                  [`碳水 (g/${validBase}${state.editUnit})`, f.carbs, 'carbs', p.carbs],
+                  [`脂肪 (g/${validBase}${state.editUnit})`, f.fat, 'fat', p.fat],
+                  [`蛋白质 (g/${validBase}${state.editUnit})`, f.protein, 'protein', p.protein],
+                ].map(([lbl, val, key, col]) => `
+                  <div class="p-2.5 rounded-2xl" style="background:${p.surfaceSubtle}; border:1px solid ${p.border}">
+                    <div class="flex items-center gap-1.5 font-bold" style="font-size:11px; color:${col}">
+                      <span class="w-2 h-2 rounded-full shrink-0" style="background:${col}"></span><span class="truncate">${lbl}</span>
+                    </div>
+                    <input id="edit-f-${key}" type="number" inputmode="decimal" value="${escapeAttr(val)}"
+                      oninput="onEditNutrientInput('${key}', this.value)"
+                      class="mt-1 w-full bg-transparent outline-none text-base font-extrabold tabular-nums" style="color:${p.textStrong}" />
+                  </div>
+                `).join('')}
+              </div>
+
+              <!-- Live Per-100g Auto-Normalization Preview Banner -->
+              <div class="p-3 rounded-2xl space-y-1 tabular-nums" style="background:${isCustomBasis ? p.accentTint : p.surfaceSubtle}; border:1px solid ${isCustomBasis ? p.accent : p.border}">
+                <div class="text-[11px] font-extrabold" style="color:${isCustomBasis ? p.accent : p.textMuted}">
+                  ${isCustomBasis ? `食物库入库自动折算值（标准每 100 ${state.editUnit}）：` : `当前已是标准每 100 ${state.editUnit} 入库值：`}
+                </div>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-extrabold" style="color:${p.textStrong}">
+                  <span style="color:${p.accent}">${normKcal} kcal</span>
+                  <span>碳水 ${normC} g</span>
+                  <span>脂肪 ${normF} g</span>
+                  <span>蛋白质 ${normP} g</span>
+                </div>
+              </div>
+
+              ${!isSimple ? `
+                <!-- Complex Mode Only: Multi-Portion Specs + Micronutrients -->
+                <div class="pt-2 space-y-2.5" style="border-top:1px solid ${p.border}">
+                  <div class="text-xs font-extrabold" style="color:${p.textStrong}">常用份量规格管理（如 小个/中个/大个/1勺）</div>
+                  <div class="space-y-1.5">
+                    ${state.editPortions.map((ep, idx) => `
+                      <div class="px-3 py-1.5 rounded-xl flex items-center justify-between text-xs" style="background:${p.surfaceSubtle}; border:1px solid ${p.border}">
+                        <div class="flex items-center gap-2">
+                          <span class="px-2 py-0.5 rounded-md font-extrabold" style="background:${p.accentTint}; color:${p.accent}">1 ${ep.label}</span>
+                          <span class="font-bold tabular-nums" style="color:${p.textStrong}">= ${ep.amount} ${ep.unit}</span>
+                        </div>
+                        <button onclick="removeEditPortion(${idx})" class="p-1 cursor-pointer" style="color:${p.textMuted}">${ICO.trash}</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                  <div class="grid grid-cols-12 gap-1.5 items-center">
+                    <input id="edit-new-p-name" type="text" value="${escapeAttr(state.editNewPortionName)}"
+                      oninput="state.editNewPortionName=this.value" placeholder="规格名（如 1平勺 / 大个）"
+                      class="col-span-6 px-2.5 py-1.5 rounded-xl text-xs font-bold outline-none"
+                      style="background:${p.surfaceSubtle}; color:${p.textStrong}; border:1px solid ${p.border}" />
+                    <div class="col-span-4 px-2.5 py-1.5 rounded-xl flex items-center justify-between" style="background:${p.surfaceSubtle}; border:1px solid ${p.border}">
+                      <input id="edit-new-p-amt" type="number" inputmode="decimal" value="${escapeAttr(state.editNewPortionAmt)}"
+                        oninput="state.editNewPortionAmt=this.value" placeholder="克/毫升"
+                        class="w-full bg-transparent text-xs font-extrabold tabular-nums outline-none" style="color:${p.textStrong}" />
+                      <span class="text-xs pl-1" style="color:${p.textMuted}">${state.editUnit}</span>
+                    </div>
+                    <button onclick="addEditPortion()" class="col-span-2 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer"
+                      style="background:${p.accentTint}; color:${p.accent}">添加</button>
+                  </div>
+                </div>
+
+                <button onclick="state.editShowMicro=!state.editShowMicro; render()" class="w-full pt-2 flex items-center justify-between text-xs font-bold cursor-pointer" style="border-top:1px solid ${p.border}; color:${p.textMuted}">
+                  <span>细分微量营养素（同样按每 ${validBase}${state.editUnit} 填写并自动归百）</span>
+                  <span>${state.editShowMicro ? '收起 ▴' : '展开 ▾'}</span>
+                </button>
+                ${state.editShowMicro ? `
+                  <div class="grid grid-cols-2 gap-2 text-xs tabular-nums">
+                    ${[['膳食纤维 (g)', f.fiber, 'fiber'], ['钠 (mg)', f.sodium, 'sodium']].map(([l, v, k]) => `
+                      <div class="px-3 py-2 rounded-xl flex items-center justify-between" style="background:${p.surfaceSubtle}">
+                        <span style="color:${p.textMuted}">${l}</span>
+                        <input id="edit-f-${k}" type="number" value="${escapeAttr(v)}" oninput="onEditNutrientInput('${k}', this.value)"
+                          class="w-14 text-right bg-transparent outline-none font-bold" style="color:${p.textStrong}" />
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              ` : ''}
+            </div>
+          </div>
+          ${toastBanner(p)}
+        </div>
+      `;
+    }
+
+    // 7. DIARY
+    function renderDiary(p) {
+      const days = [23, 24, 25, 26, 27, 28, 29];
+      return `
+        <div class="relative flex-1 flex flex-col overflow-hidden" style="background:${p.ambientGradient}">
+          <div class="scroll-hide px-4 space-y-3" style="padding-top:96px; padding-bottom:100px;">
+            <div class="p-3 rounded-[26px]" style="background:${p.surface}; border:1px solid ${p.border}">
+              <div class="flex items-center justify-between mb-2 px-1">
+                <span class="text-sm font-bold" style="color:${p.textStrong}">2026年 11月</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold" style="border:1px solid ${p.border}; color:${p.textStrong}">周</span>
+              </div>
+              <div class="grid grid-cols-7 gap-1 text-center text-xs">
+                ${['一','二','三','四','五','六','日'].map(d => `<span class="pb-1" style="color:${p.textMuted}">${d}</span>`).join('')}
+                ${days.map(d => {
+                  const sel = d === state.diaryDay;
+                  return `
+                    <button onclick="setDiaryDay(${d})" class="py-1.5 rounded-full flex flex-col items-center gap-1 cursor-pointer"
+                      style="${sel ? `background:${p.accent}; color:${p.onAccent}` : `color:${p.textStrong}`}">
+                      <span class="font-bold tabular-nums">${d}</span>
+                      <span class="w-1.5 h-1.5 rounded-full" style="background:${sel ? p.onAccent : (d === 25 ? p.error : p.accent)}"></span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            ${state.diaryDay !== 29 ? `
+              <div class="flex justify-end">
+                <button onclick="setDiaryDay(29)" class="px-3 py-1.5 rounded-[14px] flex items-center gap-1.5 text-xs font-bold cursor-pointer" style="background:${p.accentTint}; color:${p.accent}">
+                  ${ICO.today} <span>回到今天</span>
+                </button>
+              </div>
+            ` : ''}
+
+            ${groupedMealCard(p, ICO.utensils, '午餐', '830 / 760 kcal', [
+              ['香煎鸡胸肉', '1 × 一整块 · 150 g', '200 kcal', ICO.utensils, 0, 3.9, 41, 'm1'],
+              ['水煮鸡蛋（去壳）', '2 × 中个 · 100 g', '144 kcal', ICO.bowl, 1.1, 9.8, 13.1, 'm2'],
+            ])}
+          </div>
+
+          <div class="glass-subtle absolute top-0 inset-x-0 z-10" style="${p.glassSubtle}">
+            ${statusBar(p)}
+            <div class="px-4 py-2 flex items-center gap-2.5">
+              <span class="w-9 h-9 rounded-xl flex items-center justify-center" style="background:${p.accentTint}; color:${p.accent}">${ICO.diary}</span>
+              <span class="text-xl font-extrabold" style="color:${p.textStrong}">日记</span>
+            </div>
+          </div>
+
+          ${floatingNav(p, 'diary')}
+          ${state.addHubOpen ? renderAddHubSheet(p) : ''}
+        </div>
+      `;
+    }
+
+    // 8. TRENDS
+    function renderTrends(p) {
+      const barsMap = { 7: [68, 76, 82, 74, 90, 71, 78], 30: [75, 80, 72, 86, 79, 83, 76], 90: [82, 78, 85, 88, 74, 80, 77] };
+      const bars = barsMap[state.trendRange] || barsMap[7];
+      return `
+        <div class="relative flex-1 flex flex-col overflow-hidden" style="background:${p.ambientGradient}">
+          <div class="scroll-hide px-4 space-y-3" style="padding-top:96px; padding-bottom:100px;">
+            <div class="p-4 rounded-[26px] flex items-center gap-3.5" style="background:${p.surface}; border:1px solid ${p.border}">
+              <span class="w-12 h-12 rounded-full flex items-center justify-center shrink-0" style="background:${p.accentTint}; color:${p.accent}">${ICO.fire}</span>
+              <div class="flex-1">
+                <div class="text-xl font-extrabold tabular-nums" style="color:${p.textStrong}">6</div>
+                <div class="text-xs" style="color:${p.textMuted}">连续达标天数</div>
+              </div>
+              <div class="text-xs font-bold tabular-nums" style="color:${p.textMuted}">最佳 14</div>
+            </div>
+
+            <div class="inline-flex rounded-full overflow-hidden text-xs font-bold" style="border:1px solid ${p.border}; background:${p.surface}">
+              ${[7, 30, 90].map((r, i) => `
+                <button onclick="setTrendRange(${r})" class="px-4 py-2 cursor-pointer"
+                  style="background:${state.trendRange === r ? p.accent : 'transparent'}; color:${state.trendRange === r ? p.onAccent : p.textStrong}; ${i > 0 ? `border-left:1px solid ${p.border}` : ''}">
+                  ${r} 天
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="p-4 rounded-[26px]" style="background:${p.surface}; border:1px solid ${p.border}; box-shadow:${p.shadow}">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-sm font-bold" style="color:${p.textStrong}">每日热量趋势</span>
+                <span class="text-xs font-bold tabular-nums" style="color:${p.accent}">均 1,820 kcal</span>
+              </div>
+              <div class="h-28 flex items-end justify-between gap-2 px-1">
+                ${bars.map(h => `<div class="flex-1 rounded-t-lg" style="height:${h}%; background:${p.accent}"></div>`).join('')}
+              </div>
+            </div>
+
+            <div class="p-4 rounded-[26px]" style="background:${p.surface}; border:1px solid ${p.border}; box-shadow:${p.shadow}">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-sm font-bold" style="color:${p.textStrong}">饮水趋势</span>
+                <span class="text-xs font-bold tabular-nums" style="color:${p.water}">均 1,780 ml</span>
+              </div>
+              <div class="h-24 flex items-end justify-between gap-2 px-1">
+                ${[55, 78, 70, 92, 84, 76, 68].map(h => `<div class="flex-1 rounded-t-lg" style="height:${h}%; background:${p.water}"></div>`).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-subtle absolute top-0 inset-x-0 z-10" style="${p.glassSubtle}">
+            ${statusBar(p)}
+            <div class="px-4 py-2 flex items-center gap-2.5">
+              <span class="w-9 h-9 rounded-xl flex items-center justify-center" style="background:${p.accentTint}; color:${p.accent}">${ICO.trends}</span>
+              <span class="text-xl font-extrabold" style="color:${p.textStrong}">趋势</span>
+            </div>
+          </div>
+
+          ${floatingNav(p, 'trends')}
+          ${state.addHubOpen ? renderAddHubSheet(p) : ''}
+        </div>
+      `;
+    }
+
+    const PANEL_INFO = {
+      home: {
+        title: '1. 首页（Home）— 合一 Hero 卡片 · 双捷卡下移 · 零 Emoji',
+        files: [
+          'lib/core/presentation/widgets/ambient_canvas.dart (新建)',
+          'lib/core/presentation/widgets/glass_surface.dart',
+          'lib/core/presentation/widgets/home_appbar.dart',
+          'lib/core/presentation/main_screen.dart',
+          'lib/features/home/home_page.dart',
+          'lib/features/home/presentation/widgets/dashboard_widget.dart',
+          'lib/features/home/presentation/widgets/quick_water_widget.dart',
+          'lib/features/home/presentation/widgets/quick_weight_widget.dart',
+          'lib/features/home/presentation/widgets/intake_vertical_list.dart',
+          'lib/core/presentation/widgets/intake_card.dart',
+        ],
+        semantics: ['nav-home', 'nav-diary', 'nav-trends', 'nav-you', 'fab-add-item', 'home-quick-food', 'home-quick-water', 'home-edit-goals', 'intake-section-add', 'intake-section-menu (container:true)'],
+        rules: [
+          'AppBar 透底磨砂（GlassIntensity.subtle），顶部包含 Logo + 今天/日期 + 右侧扫码圆钮；Scaffold 启用 extendBodyBehindAppBar 并包裹 AmbientCanvas 顶光晕。',
+          '单卡合一 Hero（DashboardWidget）：热量圆环 + 已摄入/运动消耗 + 细分割线 + 三列碳/脂/蛋进度条集成在同一张 elevated 卡片内。',
+          '双捷卡位于 Hero 下方：饮水卡带蓝色渐变进度液面 + 圆形 + 钮；体重卡并排展示（大字号下自动换行不溢出）；同步更新 home_page_layout_test.dart 的上下顺序断言。',
+          '餐次分组卡片（IntakeVerticalList）：outlined 分组外框 + surfaceSubtle 顶栏 + 组内细分割线 IntakeCard（含 3.5px 宏量比例条），全程零 Emoji；保留右下角 _homeQuickActions 磨砂胶囊。',
+        ],
+        acs: [
+          ['AC-HOME-01', 'Hero 能量环与三大营养素合并为同一张卡片，双捷卡片（饮水/体重）位于 Hero 下方'],
+          ['AC-HOME-02', '顶栏、底栏与右下角快捷胶囊呈真实半透明磨砂（非不透明实白块），高对比度模式自动降级实底'],
+          ['AC-HOME-03', '餐次按早/午/晚/加餐分卡包裹，全局无任何可爱 Emoji'],
+          ['AC-HOME-04', '保留 home-quick-food / home-quick-water / intake-section-menu (container:true) 全部语义标识'],
+        ],
+        points: [
+          ['能量预算与宏量合一 Hero 卡', '顶部「今日能量预算 + 赤字胶囊」，中央热量圆环 + 左右摄入/消耗，细分割线下直接内嵌碳/脂/蛋进度条。'],
+          ['饮水与体重双卡 + 保留玻璃快捷胶囊', '饮水卡自带液位渐变底与 + 圆钮；右下角保留快速记饮食/喝水玻璃胶囊。'],
+        ],
+      },
+      addMeal: {
+        title: '2. 食物库 & 快速份量弹窗 — 常驻分类栏 · 份量/g/ml 三态 · 新增单位',
+        files: [
+          'lib/features/add_meal/presentation/add_meal_screen.dart',
+          'lib/features/add_meal/presentation/widgets/food_category_browser.dart',
+          'lib/features/add_meal/presentation/widgets/meal_item_card.dart',
+          'lib/features/add_meal/presentation/widgets/add_food_methods.dart',
+          'lib/features/add_meal/presentation/log_tray.dart',
+          'lib/core/presentation/widgets/food_quantity_dialog.dart',
+          'lib/features/meal_detail/presentation/widgets/meal_detail_bottom_sheet.dart',
+        ],
+        semantics: ['food-category-rail', 'meal-search-submit', 'meal-item-add', 'add-meal-review-tray', 'food-quantity-close', 'meal-detail-unit', 'meal-detail-portion (container:true)', 'food-add-custom-portion', 'food-delete-custom-portion', 'meal-detail-quantity', 'meal-detail-add'],
+        rules: [
+          '左侧 70dp FoodCategoryRail 在最近/收藏/自建/全部所有筛选下常驻，选中态采用浅主色胶囊 + 左侧 3px 圆角指示条。',
+          '双交互严格分流：点击 MealItemCard 主体 pushNamed(mealDetailRoute) 进独立详情页；点击右侧 +（meal-item-add）调起 showFoodQuantitySheet 玻璃份量弹窗。',
+          '快速弹窗（FoodQuantityDialog + MealDetailBottomSheet）：顶部展示实时 kcal + 折合 g/ml 胶囊 + 3 列碳/脂/蛋卡片；支持「份量 | g | ml」三段自由切换（不锁死单一 g，固态/液态均可切 g 或 ml 或份量）。',
+          '在「份量」模式下横向胶囊或规格选择器展示多规格（如鸡蛋：小个42g / 中个50g / 大个60g）+ 数量步进（几个）+「+ 增加单位」（复用并持久化到 FoodEntryPreferences.savePortion）。',
+        ],
+        acs: [
+          ['AC-LIB-01', '左侧分类导轨在「最近」等所有标签下保持常驻，且右侧最近条目品牌/规格/热量不截断'],
+          ['AC-LIB-02', '点击食物卡片主体进入 MealDetailScreen；点击右侧 + 弹出磨砂玻璃份量弹窗'],
+          ['AC-LIB-03', '快速弹窗支持「份量 / g / ml」三种模式切换，实时计算 kcal 与碳/脂/蛋三列卡片'],
+          ['AC-LIB-04', '支持多规格份量（如小/中/大个）填入数量，并支持弹窗内新增/删除自定义份量单位'],
+        ],
+        points: [
+          ['三态单位切换（份量 · 克 g · 毫升 ml）', '弹窗内直接切换份量、g、ml，告别只支持克重的局限。'],
+          ['多规格份量 + 数量步进 + 自建单位', '选小个/中个/大个后填几个，或点「+ 增加单位」保存专属规格。'],
+        ],
+      },
+      mealDetail: {
+        title: '3. 单独食物登记页（MealDetailScreen）— 多单位与今日预算联动',
+        files: [
+          'lib/features/meal_detail/meal_detail_screen.dart',
+          'lib/features/meal_detail/presentation/widgets/meal_detail_bottom_sheet.dart',
+          'lib/features/meal_detail/presentation/widgets/daily_kcal_overview.dart',
+          'lib/features/meal_detail/presentation/widgets/meal_detail_macro_nutrients.dart',
+          'lib/features/meal_detail/presentation/widgets/meal_detail_nutriments_table.dart',
+        ],
+        semantics: ['meal-detail-unit', 'meal-detail-portion (container:true)', 'food-add-custom-portion', 'meal-detail-quantity', 'food-detail-meal-type', 'meal-detail-add', 'meal-detail-add-to-list'],
+        rules: [
+          '与快速弹窗复用同一套「份量 | g | ml」+ 多规格份量 + 自定义份量单位持久化（FoodEntryPreferences）逻辑。',
+          '展示计入当前份量后占今日总预算进度条、三列宏量卡片与按当前份量折算的营养成分明细表；右上角编辑按钮直达 EditMealScreen。',
+          '底部操作区采用悬浮 GlassSurface(intensity: GlassIntensity.regular) 包裹。',
+        ],
+        acs: [
+          ['AC-DET-01', '支持「份量 / g / ml」与多规格份量选择，修改数值时今日预算条与营养明细表实时联动'],
+          ['AC-DET-02', '右上角编辑入口正常跳转 EditMealScreen，收藏按钮状态同步'],
+        ],
+        points: [
+          ['同款三态份量编辑器 + 当日预算影响条', '从弹窗点「完整详情」可带入已选规格与数量，直观查看计入后今日热量占比。'],
+        ],
+      },
+      aiScan: {
+        title: '4. AI 食物识别（BulkAddScreen）— 拍照 & 自然语言多单位核对',
+        files: [
+          'lib/features/add_meal/presentation/screens/bulk_add_screen.dart',
+        ],
+        semantics: ['bulk-add-meal-type', 'bulk-add-submit'],
+        rules: [
+          '拍照识餐与文本/语音描述双态切换放入统一分段胶囊；AI 估算结果使用 outlined 分组卡片承载，顶部保留透明 AI 提示条。',
+          '单行支持勾选、直接调整数量及切换份量/g/ml 单位，点击细调可复用 showFoodQuantitySheet；底部采用悬浮玻璃汇总栏。',
+        ],
+        acs: [
+          ['AC-AI-01', '拍照与文本/语音双模式切换清晰，无 Emoji，含 AI 估算核对提示'],
+          ['AC-AI-02', '单条支持勾选与份量/g/ml 调整，底部玻璃栏实时汇总选中项数与总 kcal'],
+        ],
+        points: [
+          ['单行直接切换「份量 / g / ml」', 'AI 识别结果可按个/杯/碗或 g/ml 微调后再批量入清单。'],
+        ],
+      },
+      labelScan: {
+        title: '5. 营养成分表识别（NutritionLabelScreen）— 包装基准核对',
+        files: [
+          'lib/features/add_meal/presentation/screens/nutrition_label_screen.dart',
+        ],
+        semantics: ['nutrition-label-save'],
+        rules: [
+          '分两张 outlined 卡片组织：「1. 识别信息、基准量（100g / 100ml / 每份）与单份规格」+「2. 营养成分核对（支持 kcal / kJ 切换）」。',
+          '保存入库时统一通过 100 / basisQty 折算为标准每 100g / 100ml 存入食物库，并保留单份规格供后续按份登记。',
+        ],
+        acs: [
+          ['AC-LBL-01', '支持核对包装基准（g / ml / 按份）与 kcal/kJ 切换，保存后自动归一为每 100g/ml'],
+        ],
+        points: [
+          ['原图参照 + 包装基准核对', '支持 100g、100ml 或按每份标示的营养成分表自动归百入库。'],
+        ],
+      },
+      editMeal: {
+        title: '6. 增加食物 / 修改营养成分（EditMealScreen）— 极简/复杂统一默认 100g + 自定义基准自动归百',
+        files: [
+          'lib/features/edit_meal/presentation/edit_meal_screen.dart',
+          'lib/features/edit_meal/presentation/bloc/edit_meal_bloc.dart',
+        ],
+        semantics: ['edit-meal-save', 'edit-meal-mode-toggle', 'edit-meal-unit-selector', 'edit-meal-base-quantity', 'edit-meal-normalized-preview', 'edit-meal-barcode-input', 'edit-meal-barcode-scan'],
+        rules: [
+          '【核心业务铁律】无论在极简模式（CustomMealFormMode.simple）还是复杂模式（CustomMealFormMode.advanced），营养成分默认计算基准一律为 100（固态 100 g / 液态 100 ml）！',
+          '【双模式均开放手动计算基准】在极简模式与复杂模式下均展示 _baseQuantityTextController（默认预填 "100"，提供 100 / 30 / 50 快捷胶囊并支持手动输入任意正数如 30）。',
+          '【自动折算 100g 入库】例如包装营养表按 30g 标注，用户将计算基准改为 30 并照抄 30g 的热量与营养素：界面实时展示「入库自动折算每 100g/ml 预览条」，点击保存时极简模式与复杂模式统一传入 baseQuantity 调用 EditMealBloc.createNewMealEntity（内部乘 factorTo100gFromBase = 100 / baseQty），确保食物库 100% 存储标准每 100g/100ml 数据！',
+          '【极简 vs 复杂差异】极简模式仅展示：图片+名称/品牌 + 固态g/液态ml切换 + 计算基准（默认100，可改如30）+ 四大核心营养素（空值按 "0" 处理）；复杂模式额外展示：条形码扫码、常用多规格份量管理（小/中/大个等）及 10 项微量营养素（同样按计算基准自动归百）。',
+        ],
+        acs: [
+          ['AC-EDIT-01', '极简模式与复杂模式默认计算基准均为 100g（液态为 100ml），不再把极简模式当成不归百的单份'],
+          ['AC-EDIT-02', '两种模式均可手动修改营养表计算基准（如填 30g），界面实时显示折算后的每 100g/ml 数值'],
+          ['AC-EDIT-03', '保存后 MealNutrimentsEntity 严格存储乘以 (100 / baseQty) 后的标准每 100g/ml 数值（含单测覆盖）'],
+          ['AC-EDIT-04', '复杂模式支持管理多个份量规格（如小/中/大个）及展开微量元素编辑'],
+        ],
+        points: [
+          ['极简与复杂模式统一默认 100g/ml + 支持按如 30g 填表自动归百', '彻底消除单位混淆：包装写每 30g 就填基准 30g，系统实时预览并自动折算为每 100g 存入食物库。'],
+        ],
+      },
+      diary: {
+        title: '7. 日记（DiaryPage）— 磨砂顶栏 · Outlined 日历 · 分组餐次',
+        files: [
+          'lib/features/diary/diary_page.dart',
+          'lib/features/diary/presentation/widgets/diary_table_calendar.dart',
+          'lib/core/presentation/widgets/main_appbar.dart',
+        ],
+        semantics: ['diary-return-today'],
+        rules: [
+          'MainAppbar 升级为 GlassSurface(intensity: GlassIntensity.subtle) + 圆角主色图标徽章；日历容器采用 AppCardVariant.outlined 去重阴影。',
+        ],
+        acs: [
+          ['AC-DRY-01', '日历无重阴影（outlined），非今日显示回到今天胶囊，餐次列表复用分组卡片'],
+        ],
+        points: [
+          ['磨砂顶栏 + 无阴影日历', '列表滚过顶栏与底栏时呈现柔和半透明层次。'],
+        ],
+      },
+      trends: {
+        title: '8. 趋势（TrendsPage）— 独立饮水语义蓝 · 等宽数字图表',
+        files: [
+          'lib/features/trends/presentation/trends_page.dart',
+          'lib/core/styles/app_palette.dart',
+        ],
+        semantics: ['trends-range-7', 'trends-range-30', 'trends-range-90'],
+        rules: [
+          '饮水趋势图统一使用 palette.waterColor（不再与蛋白质青绿色混用）；连续达标卡使用 outlined，图表卡使用 elevated 柔影，所有均值启用 kTabularFigures。',
+        ],
+        acs: [
+          ['AC-TRD-01', '饮水图表色使用独立 waterColor，所有统计数字应用等宽字体对齐'],
+        ],
+        points: [
+          ['统一饮水蓝色 + 等宽数字', '视觉层级清爽克制，无多余装饰。'],
+        ],
+      },
+    };
+
+    function escapeHtml(s) { return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+    function escapeAttr(s) { return String(s).replace(/"/g, '&quot;'); }
+
+    function setInspectorTab(t) { state.inspectorTab = t; render(); }
+    function toggleAC(code) { state.checkedAC[code] = !state.checkedAC[code]; render(); }
+
+    function renderInspector() {
+      const info = PANEL_INFO[state.screen];
+      const allAcs = Object.values(PANEL_INFO).flatMap(x => x.acs || []);
+      const doneCount = allAcs.filter(([c]) => state.checkedAC[c]).length;
+
+      ['codex', 'review', 'ux'].forEach(t => {
+        const btn = document.getElementById('insp-' + t);
+        if (btn) {
+          btn.style.cssText = state.inspectorTab === t
+            ? 'background:var(--primary);color:var(--primary-foreground)'
+            : 'color:var(--muted-foreground)';
+        }
+      });
+
+      const body = document.getElementById('inspector-body');
+      if (!body) return;
+
+      if (state.inspectorTab === 'codex') {
+        body.innerHTML = `
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+            <h2 class="text-sm font-bold text-[var(--foreground)]">${info.title}</h2>
+            <span class="px-2 py-0.5 rounded-md bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">Codex Spec</span>
+          </div>
+          <div class="space-y-1.5">
+            <div class="font-bold text-[var(--foreground)]">涉及 Flutter 源码文件</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${info.files.map(f => `<code class="px-2 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[11px] font-mono">${escapeHtml(f)}</code>`).join('')}
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="font-bold text-[var(--foreground)]">核心实现规则（Codex 必读）</div>
+            <div class="space-y-2">
+              ${info.rules.map((r, i) => `
+                <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] flex gap-2 leading-relaxed">
+                  <span class="w-4 h-4 rounded-full shrink-0 inline-flex items-center justify-center text-[10px] font-bold bg-[var(--primary)] text-[var(--primary-foreground)] mt-0.5">${i + 1}</span>
+                  <span>${escapeHtml(r)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="font-bold text-[var(--foreground)]">必须保留/挂载的 Semantics(identifier:)</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${info.semantics.map(s => `<code class="px-2 py-0.5 rounded-md bg-[var(--background)] border border-[var(--border)] text-[11px] font-mono text-[var(--primary)]">${escapeHtml(s)}</code>`).join('')}
+            </div>
+          </div>
+        `;
+      } else if (state.inspectorTab === 'review') {
+        body.innerHTML = `
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+            <h2 class="text-sm font-bold text-[var(--foreground)]">Antigravity 审查验收清单（当前页 + 全局进度）</h2>
+            <span class="px-2.5 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] font-bold tabular-nums">${doneCount} / ${allAcs.length} 已核验</span>
+          </div>
+          <div class="space-y-2">
+            ${info.acs.map(([code, desc]) => {
+              const checked = !!state.checkedAC[code];
+              return `
+                <label onclick="toggleAC('${code}')" class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-start gap-2.5 cursor-pointer select-none">
+                  <input type="checkbox" ${checked ? 'checked' : ''} onclick="event.stopPropagation(); toggleAC('${code}')" class="mt-0.5 accent-[var(--primary)] cursor-pointer" />
+                  <div class="space-y-0.5">
+                    <div class="font-mono font-bold text-[11px] text-[var(--primary)]">${code}</div>
+                    <div class="text-[var(--foreground)] leading-relaxed ${checked ? 'line-through opacity-65' : ''}">${escapeHtml(desc)}</div>
+                  </div>
+                </label>
+              `;
+            }).join('')}
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] leading-relaxed">
+            <b>CI 与回归门槛：</b>Codex 完成后需执行 <code>just format</code>、<code>flutter analyze</code>、<code>just test</code> 与 <code>TZ=Europe/Berlin flutter test</code> 全绿，随后交由 Antigravity 按上述 AC 编号与源码逐项审查。
+          </div>
+        `;
+      } else {
+        body.innerHTML = `
+          <h2 class="text-sm font-bold text-[var(--foreground)] pb-2 border-b border-[var(--border)]">${info.title}</h2>
+          <div class="space-y-2.5">
+            ${info.points.map(([t, d], i) => `
+              <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+                <div class="font-bold text-[var(--foreground)]">${i + 1}. ${escapeHtml(t)}</div>
+                <p class="text-[var(--muted-foreground)] leading-relaxed">${escapeHtml(d)}</p>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+    }
+
+    function render() {
+      const p = getPalette();
+
+      document.getElementById('theme-light').style.cssText = state.theme === 'light'
+        ? 'background:var(--primary);color:var(--primary-foreground)' : 'color:var(--muted-foreground)';
+      document.getElementById('theme-dark').style.cssText = state.theme === 'dark'
+        ? 'background:var(--primary);color:var(--primary-foreground)' : 'color:var(--muted-foreground)';
+
+      document.querySelectorAll('.scr-btn').forEach(btn => {
+        const active = btn.dataset.screen === state.screen;
+        btn.style.background = active ? 'var(--primary)' : 'var(--background)';
+        btn.style.color = active ? 'var(--primary-foreground)' : 'var(--muted-foreground)';
+        btn.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+      });
+
+      document.querySelectorAll('.accent-dot').forEach(dot => {
+        const active = dot.dataset.accent === state.accent;
+        dot.style.outline = active ? '2px solid var(--foreground)' : 'none';
+        dot.style.outlineOffset = '2px';
+      });
+
+      const scr = document.getElementById('phone-screen');
+      scr.style.background = p.canvas;
+
+      const activeEl = document.activeElement;
+      const focusedId = activeEl ? activeEl.id : null;
+      const selStart = focusedId && activeEl.selectionStart !== undefined ? activeEl.selectionStart : null;
+
+      if (state.screen === 'home') scr.innerHTML = renderHome(p);
+      else if (state.screen === 'addMeal') scr.innerHTML = renderAddMeal(p);
+      else if (state.screen === 'mealDetail') scr.innerHTML = renderMealDetail(p);
+      else if (state.screen === 'aiScan') scr.innerHTML = renderAiScan(p);
+      else if (state.screen === 'labelScan') scr.innerHTML = renderLabelScan(p);
+      else if (state.screen === 'editMeal') scr.innerHTML = renderEditMeal(p);
+      else if (state.screen === 'diary') scr.innerHTML = renderDiary(p);
+      else if (state.screen === 'trends') scr.innerHTML = renderTrends(p);
+
+      renderInspector();
+
+      if (focusedId) {
+        const el = document.getElementById(focusedId);
+        if (el) {
+          el.focus();
+          if (selStart !== null && el.type === 'text') el.setSelectionRange(selStart, selStart);
+        }
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      state.toast = msg; render();
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { state.toast = null; render(); }, 2200);
+    }
+
+    // Demo Scenario Jumpers
+    function demo30gBasisNormalize() {
+      state.screen = 'editMeal';
+      state.editMode = 'create';
+      state.editFormMode = 'simple';
+      state.editTargetFoodId = null;
+      state.editUnit = 'g';
+      state.editPortions = [{ id: 'p30', label: '包装1份', amount: 30, unit: 'g' }];
+      state.editFields = {
+        name: '每日坚果烘焙燕麦脆',
+        brand: '包装成分表按 30g 标注示例',
+        barcode: '',
+        pkgQty: '420',
+        baseQty: '30',
+        kcal: '128',
+        carbs: '17.6',
+        fat: '4.3',
+        protein: '3.4',
+        fiber: '2.5',
+        sodium: '42',
+      };
+      render();
+    }
+    function demoEggPortionSheet() {
+      state.screen = 'addMeal';
+      openQtySheet('m2');
+      state.qtyMode = 'serving';
+      state.qtyPortionId = 'egg_m';
+      state.qtyInput = '2';
+      state.addingCustomPortion = false;
+      render();
+    }
+    function demoLatteMlSheet() {
+      state.screen = 'addMeal';
+      openQtySheet('d1');
+      state.qtyMode = 'serving';
+      state.qtyPortionId = 'latte_l';
+      state.qtyInput = '1';
+      state.addingCustomPortion = false;
+      render();
+    }
+    function demoAddCustomPortion() {
+      state.screen = 'addMeal';
+      openQtySheet('o2');
+      state.qtyMode = 'serving';
+      state.addingCustomPortion = true;
+      state.customPortionName = '自家酸奶杯';
+      state.customPortionVal = '32';
+      state.customPortionUnit = 'g';
+      render();
+    }
+
+    function setScreen(s) { state.screen = s; state.addHubOpen = false; state.qtyFoodId = null; state.trayExpanded = false; render(); }
+    function setTheme(t) { state.theme = t; render(); }
+    function setAccent(a) { state.accent = a; render(); }
+    function toggleHighContrast(v) { state.highContrast = v; render(); }
+    function addWater() { state.waterMl = state.waterMl >= state.waterGoalMl ? 250 : state.waterMl + 250; render(); }
+    function toggleAddHub(v) { state.addHubOpen = v; render(); }
+    function setSource(s) { state.source = s; render(); }
+    function setCat(c) { state.cat = c; render(); }
+    function onFoodSearch(v) { state.query = v; render(); }
+    function cycleMealType() {
+      const order = ['breakfast', 'lunch', 'dinner', 'snack'];
+      state.mealType = order[(order.indexOf(state.mealType) + 1) % order.length];
+      render();
+    }
+
+    // Open Quick-Add Sheet with food's smart default mode (Portion / g / ml)
+    function openQtySheet(id) {
+      const f = FOODS.find(x => x.id === id);
+      if (!f) return;
+      state.trayExpanded = false;
+      state.qtyFoodId = id;
+      state.addingCustomPortion = false;
+      state.customPortionName = '';
+      state.customPortionVal = '';
+      state.customPortionUnit = f.baseUnit;
+
+      if (f.portions.length > 0 && f.defaultMode === 'serving') {
+        state.qtyMode = 'serving';
+        state.qtyPortionId = f.defaultPortionId || f.portions[0].id;
+        state.qtyInput = String(f.defaultCount || 1);
+      } else {
+        state.qtyMode = f.baseUnit;
+        state.qtyPortionId = f.portions[0] ? f.portions[0].id : '';
+        state.qtyInput = String(f.defaultBaseQty || 100);
+      }
+      render();
+    }
+    function closeQtySheet() { state.qtyFoodId = null; state.addingCustomPortion = false; render(); }
+
+    function switchUnitMode(ctx, newMode) {
+      const isSheet = ctx === 'sheet';
+      const f = FOODS.find(x => x.id === (isSheet ? state.qtyFoodId : state.detailFoodId)) || FOODS[0];
+      const curMode = isSheet ? state.qtyMode : state.detailMode;
+      const curPortionId = isSheet ? state.qtyPortionId : state.detailPortionId;
+      const curVal = isSheet ? state.qtyInput : state.detailQty;
+      if (curMode === newMode) return;
+
+      const calc = computeFoodAmount(f, curMode, curPortionId, curVal);
+      let nextVal = '1';
+      let nextPortionId = curPortionId || (f.portions[0] ? f.portions[0].id : '');
+
+      if (newMode === 'serving') {
+        if (f.portions.length === 0) {
+          if (isSheet) state.addingCustomPortion = true;
+          else state.detailAddingCustom = true;
+          nextVal = '1';
+        } else {
+          const pt = f.portions.find(x => x.id === nextPortionId) || f.portions[0];
+          nextPortionId = pt.id;
+          const approxCount = calc.baseAmt > 0 ? Math.max(0.5, Math.round((calc.baseAmt / pt.amount) * 2) / 2) : 1;
+          nextVal = fmtNum(approxCount);
+        }
+      } else if (newMode === 'g') {
+        const gAmt = f.baseUnit === 'g' ? calc.baseAmt : calc.baseAmt * (f.density || 1);
+        nextVal = String(Math.max(10, Math.round(gAmt || 100)));
+      } else if (newMode === 'ml') {
+        const mlAmt = f.baseUnit === 'ml' ? calc.baseAmt : calc.baseAmt / (f.density || 1);
+        nextVal = String(Math.max(10, Math.round(mlAmt || 250)));
+      }
+
+      if (isSheet) {
+        state.qtyMode = newMode;
+        state.qtyPortionId = nextPortionId;
+        state.qtyInput = nextVal;
+      } else {
+        state.detailMode = newMode;
+        state.detailPortionId = nextPortionId;
+        state.detailQty = nextVal;
+      }
+      render();
+    }
+
+    function selectPortionSpec(ctx, pid) {
+      if (ctx === 'sheet') state.qtyPortionId = pid;
+      else state.detailPortionId = pid;
+      render();
+    }
+
+    function onUnitQtyInput(ctx, val) {
+      if (ctx === 'sheet') state.qtyInput = val;
+      else state.detailQty = val;
+      render();
+    }
+
+    function setQuickPreset(ctx, val) {
+      if (ctx === 'sheet') state.qtyInput = String(val);
+      else state.detailQty = String(val);
+      render();
+    }
+
+    function stepQty(ctx, dir) {
+      const isSheet = ctx === 'sheet';
+      const mode = isSheet ? state.qtyMode : state.detailMode;
+      const cur = parseFloat(isSheet ? state.qtyInput : state.detailQty) || 0;
+      const step = mode === 'serving' ? 0.5 : (mode === 'ml' ? 50 : 10);
+      const minVal = mode === 'serving' ? 0.5 : 10;
+      const next = Math.max(minVal, Math.round((cur + dir * step) * 10) / 10);
+      if (isSheet) state.qtyInput = fmtNum(next);
+      else state.detailQty = fmtNum(next);
+      render();
+    }
+
+    function toggleCustomPortionCreator(ctx, force) {
+      const isSheet = ctx === 'sheet';
+      const f = FOODS.find(x => x.id === (isSheet ? state.qtyFoodId : state.detailFoodId)) || FOODS[0];
+      if (isSheet) {
+        state.addingCustomPortion = typeof force === 'boolean' ? force : !state.addingCustomPortion;
+        if (state.addingCustomPortion && !state.customPortionUnit) state.customPortionUnit = f.baseUnit;
+      } else {
+        state.detailAddingCustom = typeof force === 'boolean' ? force : !state.detailAddingCustom;
+        if (state.detailAddingCustom && !state.detailCustomUnit) state.detailCustomUnit = f.baseUnit;
+      }
+      render();
+    }
+
+    function onCustomPortionField(ctx, field, val) {
+      const isSheet = ctx === 'sheet';
+      if (field === 'name') {
+        if (isSheet) state.customPortionName = val; else state.detailCustomName = val;
+      } else if (field === 'val') {
+        if (isSheet) state.customPortionVal = val; else state.detailCustomVal = val;
+      } else if (field === 'unit') {
+        if (isSheet) state.customPortionUnit = val; else state.detailCustomUnit = val;
+        render();
+      }
+    }
+
+    function saveCustomPortion(ctx) {
+      const isSheet = ctx === 'sheet';
+      const f = FOODS.find(x => x.id === (isSheet ? state.qtyFoodId : state.detailFoodId)) || FOODS[0];
+      const name = (isSheet ? state.customPortionName : state.detailCustomName).trim();
+      const amt = parseFloat(isSheet ? state.customPortionVal : state.detailCustomVal);
+      const unit = isSheet ? state.customPortionUnit : state.detailCustomUnit;
+      if (!name || !amt || amt <= 0) {
+        showToast('请填写单位名称与单份数值');
+        return;
+      }
+      const newId = 'cp_' + Date.now();
+      f.portions.push({ id: newId, label: name, amount: amt, unit, custom: true });
+      if (isSheet) {
+        state.qtyMode = 'serving';
+        state.qtyPortionId = newId;
+        state.qtyInput = '1';
+        state.addingCustomPortion = false;
+        state.customPortionName = '';
+        state.customPortionVal = '';
+      } else {
+        state.detailMode = 'serving';
+        state.detailPortionId = newId;
+        state.detailQty = '1';
+        state.detailAddingCustom = false;
+        state.detailCustomName = '';
+        state.detailCustomVal = '';
+      }
+      showToast(`已新增份量单位「${name} (${amt}${unit})」`);
+    }
+
+    function saveCurrentMassAsPortion(ctx) {
+      const isSheet = ctx === 'sheet';
+      const mode = isSheet ? state.qtyMode : state.detailMode;
+      const curVal = isSheet ? state.qtyInput : state.detailQty;
+      if (isSheet) {
+        state.qtyMode = 'serving';
+        state.addingCustomPortion = true;
+        state.customPortionName = '常用 1 份';
+        state.customPortionVal = curVal;
+        state.customPortionUnit = mode;
+      } else {
+        state.detailMode = 'serving';
+        state.detailAddingCustom = true;
+        state.detailCustomName = '常用 1 份';
+        state.detailCustomVal = curVal;
+        state.detailCustomUnit = mode;
+      }
+      render();
+    }
+
+    function deleteCustomPortion(ctx, pid) {
+      const isSheet = ctx === 'sheet';
+      const f = FOODS.find(x => x.id === (isSheet ? state.qtyFoodId : state.detailFoodId)) || FOODS[0];
+      const idx = f.portions.findIndex(x => x.id === pid && x.custom);
+      if (idx < 0) return;
+      const removed = f.portions.splice(idx, 1)[0];
+      const fallback = f.portions[0] ? f.portions[0].id : '';
+      if (isSheet) state.qtyPortionId = fallback;
+      else state.detailPortionId = fallback;
+      showToast(`已删除自定义单位「${removed.label}」`);
+    }
+
+    function confirmQtyAdd() {
+      const f = FOODS.find(x => x.id === state.qtyFoodId);
+      if (!f) return;
+      const calc = computeFoodAmount(f, state.qtyMode, state.qtyPortionId, state.qtyInput);
+      if (calc.baseAmt <= 0) return;
+      state.tray.push({ foodId: f.id, baseAmount: calc.baseAmt, displayLabel: calc.summaryLabel });
+      state.qtyFoodId = null;
+      showToast(`已加入 ${f.name} · ${calc.summaryLabel}`);
+    }
+
+    function openMealDetailFromSheet() {
+      const f = FOODS.find(x => x.id === state.qtyFoodId) || FOODS[0];
+      state.detailFoodId = f.id;
+      state.detailMode = state.qtyMode;
+      state.detailPortionId = state.qtyPortionId;
+      state.detailQty = state.qtyInput;
+      state.detailAddingCustom = false;
+      state.qtyFoodId = null;
+      state.screen = 'mealDetail';
+      render();
+    }
+
+    function openMealDetail(id) {
+      const f = FOODS.find(x => x.id === id) || FOODS[0];
+      state.qtyFoodId = null;
+      state.detailFoodId = f.id;
+      state.detailAddingCustom = false;
+      if (f.portions.length > 0 && f.defaultMode === 'serving') {
+        state.detailMode = 'serving';
+        state.detailPortionId = f.defaultPortionId || f.portions[0].id;
+        state.detailQty = String(f.defaultCount || 1);
+      } else {
+        state.detailMode = f.baseUnit;
+        state.detailPortionId = f.portions[0] ? f.portions[0].id : '';
+        state.detailQty = String(f.defaultBaseQty || 100);
+      }
+      state.screen = 'mealDetail';
+      render();
+    }
+
+    function toggleFavDetail(id) {
+      const f = FOODS.find(x => x.id === id);
+      if (f) { f.fav = !f.fav; showToast(f.fav ? '已加入收藏' : '已取消收藏'); }
+    }
+
+    function addDetailToTray() {
+      const f = FOODS.find(x => x.id === state.detailFoodId) || FOODS[0];
+      const calc = computeFoodAmount(f, state.detailMode, state.detailPortionId, state.detailQty);
+      if (calc.baseAmt <= 0) return;
+      state.tray.push({ foodId: f.id, baseAmount: calc.baseAmt, displayLabel: calc.summaryLabel });
+      state.screen = 'addMeal';
+      showToast(`已加入 ${f.name} · ${calc.summaryLabel}`);
+    }
+
+    // Edit / Create Meal + Unified 100g/100ml Normalization from Any Custom Basis (e.g. 30g -> *100/30)
+    function onEditBasisInput(v) {
+      state.editFields.baseQty = v;
+      render();
+    }
+    function onEditNutrientInput(key, v) {
+      state.editFields[key] = v;
+      render();
+    }
+
+    function openEditMode(mode) {
+      state.editMode = mode;
+      if (mode === 'create') {
+        state.editTargetFoodId = null;
+        state.editUnit = 'g';
+        state.editPortions = [];
+        state.editFields = { name: '', brand: '', barcode: '', pkgQty: '', baseQty: '100', kcal: '120', carbs: '15', fat: '3', protein: '8', fiber: '2.0', sodium: '45' };
+      } else {
+        openEditForFood(state.detailFoodId || 'm2');
+        return;
+      }
+      state.screen = 'editMeal';
+      render();
+    }
+
+    function openEditForFood(id) {
+      const f = FOODS.find(x => x.id === id) || FOODS[0];
+      state.editMode = 'edit';
+      state.editTargetFoodId = f.id;
+      state.editUnit = f.baseUnit;
+      state.editPortions = f.portions.map(pt => ({ id: pt.id, label: pt.label, amount: pt.amount, unit: pt.unit }));
+      state.editFields = {
+        name: f.name,
+        brand: f.brand,
+        barcode: '6920180200192',
+        pkgQty: f.pkg ? f.pkg.replace(/\D/g, '') : '',
+        baseQty: '100', // Stored values are always normalized per 100g/100ml
+        kcal: String(f.kcal),
+        carbs: String(f.c),
+        fat: String(f.f),
+        protein: String(f.p),
+        fiber: String(f.fiber),
+        sodium: String(f.sodium),
+      };
+      state.screen = 'editMeal';
+      render();
+    }
+
+    function setEditBaseUnit(u) {
+      state.editUnit = u;
+      render();
+    }
+
+    function addEditPortion() {
+      const name = state.editNewPortionName.trim();
+      const amt = parseFloat(state.editNewPortionAmt);
+      if (!name || !amt || amt <= 0) {
+        showToast('请输入新规格名称与对应数值');
+        return;
+      }
+      state.editPortions.push({ id: 'ep_' + Date.now(), label: name, amount: amt, unit: state.editUnit });
+      state.editNewPortionName = '';
+      state.editNewPortionAmt = '';
+      showToast(`已添加份量规格「1 ${name} = ${amt} ${state.editUnit}」`);
+    }
+
+    function removeEditPortion(idx) {
+      state.editPortions.splice(idx, 1);
+      render();
+    }
+
+    function saveEditMealForm() {
+      const baseNum = parseFloat(state.editFields.baseQty);
+      const validBase = baseNum && baseNum > 0 ? baseNum : 100;
+      const factor = 100 / validBase;
+      const norm = (val, d = 1) => Math.round((parseFloat(val) || 0) * factor * Math.pow(10, d)) / Math.pow(10, d);
+      const kcal100 = Math.round((parseFloat(state.editFields.kcal) || 0) * factor);
+      const c100 = norm(state.editFields.carbs, 1);
+      const f100 = norm(state.editFields.fat, 1);
+      const p100 = norm(state.editFields.protein, 1);
+      const fiber100 = norm(state.editFields.fiber, 1);
+      const sodium100 = Math.round((parseFloat(state.editFields.sodium) || 0) * factor);
+
+      let portions = state.editPortions.map(ep => ({ id: ep.id, label: ep.label, amount: ep.amount, unit: ep.unit, custom: true }));
+      if (Math.abs(validBase - 100) > 0.001 && portions.length === 0) {
+        portions.push({ id: 'auto_p_' + Date.now(), label: '标准1份', amount: validBase, unit: state.editUnit, custom: true });
+      }
+
+      if (state.editMode === 'edit' && state.editTargetFoodId) {
+        const f = FOODS.find(x => x.id === state.editTargetFoodId);
+        if (f) {
+          f.name = state.editFields.name || f.name;
+          f.brand = state.editFields.brand || f.brand;
+          f.baseUnit = state.editUnit;
+          f.kcal = kcal100; f.c = c100; f.f = f100; f.p = p100;
+          f.fiber = fiber100; f.sodium = sodium100;
+          f.portions = portions;
+          if (f.portions[0]) state.detailPortionId = f.portions[0].id;
+        }
+        state.screen = 'mealDetail';
+        showToast(`已按每100${state.editUnit} (${kcal100} kcal) 归百保存`);
+      } else {
+        const newId = 'custom_' + Date.now();
+        FOODS.unshift({
+          id: newId,
+          cat: 'staple',
+          name: state.editFields.name || '自建美味食物',
+          brand: state.editFields.brand || '自建食物',
+          pkg: null,
+          kcal: kcal100, c: c100, f: f100, p: p100,
+          fiber: fiber100, satFat: 0.5, sugar: 1.0, sodium: sodium100,
+          basis: null,
+          baseUnit: state.editUnit,
+          density: 1.0,
+          defaultMode: portions.length > 0 ? 'serving' : state.editUnit,
+          defaultPortionId: portions[0] ? portions[0].id : '',
+          defaultCount: 1,
+          defaultBaseQty: 100,
+          portions,
+          recent: true, fav: true,
+        });
+        state.screen = 'addMeal';
+        showToast(`已自动折算为 ${kcal100} kcal/100${state.editUnit} 存入食物库`);
+      }
+    }
+
+    // AI Scan & Label Scan Handlers
+    function openAiWith(tab) { state.aiTab = tab; state.addHubOpen = false; state.screen = 'aiScan'; render(); }
+    function setAiTab(t) { state.aiTab = t; render(); }
+    function toggleAiRow(id) {
+      const r = state.aiRows.find(x => x.id === id);
+      if (r) { r.checked = !r.checked; render(); }
+    }
+    function updateAiQty(id, v) {
+      const r = state.aiRows.find(x => x.id === id);
+      if (r) { r.qty = v; render(); }
+    }
+    function cycleAiRowMode(id) {
+      const r = state.aiRows.find(x => x.id === id);
+      if (!r) return;
+      const modes = ['serving', 'g', 'ml'];
+      const curAmt = r.mode === 'serving' ? (parseFloat(r.qty) || 0) * r.portionAmt : (parseFloat(r.qty) || 0);
+      const nextMode = modes[(modes.indexOf(r.mode) + 1) % modes.length];
+      r.mode = nextMode;
+      r.qty = nextMode === 'serving' ? fmtNum(Math.max(0.5, Math.round((curAmt / r.portionAmt) * 2) / 2)) : String(Math.max(10, Math.round(curAmt)));
+      render();
+    }
+    function openQtySheetFromAi(foodId) {
+      state.screen = 'addMeal';
+      openQtySheet(foodId);
+    }
+    function confirmAiBatch(cnt, kcal) {
+      if (cnt <= 0) return;
+      state.screen = 'addMeal';
+      showToast(`已将 ${cnt} 项 (${kcal} kcal) 加入待记清单`);
+    }
+    function setLabelBasisUnit(u) {
+      state.labelBasisUnit = u;
+      state.labelBasisQty = u === '份' ? '1' : '100';
+      render();
+    }
+
+    function toggleTrayExpanded(v) { state.trayExpanded = typeof v === 'boolean' ? v : !state.trayExpanded; render(); }
+    function removeTray(idx) { state.tray.splice(idx, 1); render(); }
+    function submitTray() {
+      const st = trayStats();
+      if (st.count === 0) return;
+      state.tray = [];
+      state.trayExpanded = false;
+      showToast(`已记录 ${st.count} 项 (${st.kcal} kcal)`);
+    }
+    function setDiaryDay(d) { state.diaryDay = d; render(); }
+    function setTrendRange(r) { state.trendRange = r; render(); }
+
+    render();
+  </script>
+</body>
+</html>

@@ -1,337 +1,205 @@
-# Diet Diary · 档位 A（悬浮磨砂玻璃 + UI 精修）工程交接规格书
+# Diet Diary · 全链路 UI 精修与多单位/营养归百工程执行规格书（Codex 交接 & Antigravity 审查基准）
 
-> **致执行者（hygroden）**：本文档为已与产品方确认定稿的**可执行设计规格书（Implementation-Ready Handoff Spec）**。请严格按本文档的**架构边界、Token 数值、文件级改动清单与验收标准**分阶段实现，**严禁擅自改动既定页面骨架或引入本文档未约定的激进重构**。
-
----
-
-## 0. 执行铁律（MUST / MUST NOT）
-
-| 维度 | 必须做到（MUST） | 严禁触碰（MUST NOT） |
-| :--- | :--- | :--- |
-| **整体页面框架** | 保留首页、日记、趋势、个人、食物库的现有页面大框架与信息顺序，聚焦 UI 精修与档位 A 悬浮层磨砂玻璃质感 | 严禁重构页面路由结构、合并/删除既有核心卡片模块、改变用户肌肉记忆 |
-| **食物库左侧分类栏** | `FoodCategoryRail` 在所有筛选态（全部/最近/收藏/自建）下**保持常驻** | 严禁在「最近」或其他标签下隐藏或收起左侧分类栏 |
-| **食物库点击 `+` 交互** | 点击食物行或右侧 `+` **必须走克重/份量二次确认**（`showFoodQuantitySheet`），确认后才加入 `LogTray` | 严禁把点 `+` 改成静默按默认克重直接加入清单 |
-| **「最近」筛选列表** | 保持 `RecentMealBloc` 现有逻辑不变，仅在 UI 层确保同名食物（如多款麦片）的**完整名称、品牌、包装/份量规格、基准热量与单位**在常驻侧边栏的窄列下完整显示、不截断 | 严禁改动 `RecentMealBloc` / Hive / DBO 数据结构，不要强行叠加历史克重字段 |
-| **首页右下角快捷按钮** | **保留** `MainScreen` 的 `_homeQuickActions`（快捷记食物 / 快捷喝水），同步升级为**磨砂玻璃圆形按钮** | 严禁删除或合并 `_homeQuickActions` |
-| **视觉克制** | 全程使用纯排版、线性矢量图标（Material Rounded Icons）与语义色标 | **严禁添加任何 Emoji**（食物 Emoji、状态 Emoji 均禁止） |
-| **玻璃性能与降级** | 仅在悬浮层使用 `GlassSurface`，**单屏同时活跃的 `BackdropFilter` ≤ 2–3 个**；内容列表 100% 实底；高对比度自动降级为实底 | 严禁给滚动列表项或主内容卡片逐个加 `BackdropFilter`；严禁引入第三方液态折射 Shader 包 |
-| **仓库规范 (`AGENTS.md`)** | 保留所有现有 `Semantics(identifier:)`；`Row` 标题用 `Expanded` + `AutoSizeText`/`maxLines: 1` + `ellipsis`；80 列 `just format`；不增新文案或仅改 `intl_en.arb` | 严禁删除/重命名现有 `Semantics(identifier:)`；严禁手改非英文 `intl_*.arb`；严禁编辑 `lib/generated/`；严禁把 AI 写入 commit `Co-authored-by` |
+> **致执行者（Codex）**：本文档与同目录可交互基准预览 [`docs/tier-a-ui-preview.html`](./tier-a-ui-preview.html) 共同构成**唯一真值源（Single Source of Truth）**。请基于当前 `main` 分支最新提交（`176770e`）分阶段精确落地。完成后将由 **Antigravity** 对照本文档末尾的 `AC-*` 验收矩阵与自动化测试逐条审查。
 
 ---
 
-## 1. 视觉基建与核心组件规格（Phase 0）
+## 0. 全局硬约束（MUST / MUST NOT）
 
-### 1.1 扩展 `AppPalette`（`lib/core/styles/app_palette.dart`）
-
-保留现有 `canvas`、`surface`、`surfaceMuted`、`border`、`shadow`、`accent`、`onAccent`、`carbsColor`、`fatColor`、`proteinColor`、`textStrong`、`textMuted` 以及 `withAccent()` / `readableOn()` 逻辑不变，**仅新增以下字段**（并在 `light` / `dark` / `withAccent()` 中透传）：
-
-```dart
-final Color surfaceSubtle; // 次级轻填充（弹窗内子块、分组浅底、常驻侧边栏底色）
-final Color waterColor;    // 独立饮水语义色，与 proteinColor 彻底区分
-```
-
-精确色值（已校准 WCAG AA 对比度）：
-
-| 字段 | `AppPalette.light` | `AppPalette.dark` |
-| :--- | :--- | :--- |
-| `surfaceSubtle` | `Color(0xFFF3EFE7)` | `Color(0xFF2B2925)` |
-| `waterColor` | `Color(0xFF2B8CE6)` | `Color(0xFF64B5F6)` |
-
-同时提供便捷 getter（供 `GlassSurface` 统一读取，跟随 `accent` 动态微着底）：
-- `Color get water => waterColor;`
-- `Color glassFill({double opacity = 0.78})`:
-  - Light: `Color.lerp(surface, accent, 0.04)!.withValues(alpha: opacity)`
-  - Dark: `Color.lerp(surface, accent, 0.06)!.withValues(alpha: opacity)`
-- `Color get glassBorder`:
-  - Light: `Color(0x18403A2E)`（柔和细外框，配合内部顶边高光）
-  - Dark: `Color(0x22FFFFFF)`
-- `Color get glassTopHighlight`:
-  - Light: `Color(0xEBFFFFFF)`（92% 白，顶部 1px 微高光）
-  - Dark: `Color(0x2EFFFFFF)`（18% 白，顶部 1px 微高光）
-
-调整 `colorScheme` getter 内的 surface 阶梯（保持其余角色不变）：
-- `surfaceContainerLowest: canvas`
-- `surfaceContainerLow: surfaceSubtle`
-- `surfaceContainer: surfaceSubtle`
-- `surfaceContainerHigh: surfaceMuted`
-- `surfaceContainerHighest: surfaceMuted`
-
-> 提醒：`AppPalette` 在部分页面被直接写成 `isDark ? AppPalette.dark : AppPalette.light` 而未读 `Theme.of(context).colorScheme.primary`。在 `GlassSurface` 与新改动的组件里，**强调色必须读取 `Theme.of(context).colorScheme.primary`**，以保证自定义 Accent Color 与 Material You 生效。
+1. **零可爱 Emoji**：全仓 UI（首页、食物库、弹窗、AI 识别、营养成分表、日记、趋势）**严禁使用任何 Emoji**，统一使用克制的线性矢量图标（Material Rounded Icons）与语义色圆点。
+2. **食物库左侧分类栏常驻**：`FoodCategoryRail` 在所有来源筛选（`最近 / 收藏 / 自建 / 全部`）下**全程常驻在左侧**，严禁隐藏或折叠。
+3. **食物库双交互严格分流**：
+   - **点击右侧 `+`（`meal-item-add`）**：弹出磨砂玻璃快速份量弹窗（`showFoodQuantitySheet` -> `FoodQuantityDialog`），确认后加入 `LogTray`。
+   - **点击食物卡片主体**：`Navigator.pushNamed(NavigationOptions.mealDetailRoute)` 进入独立食物登记详情页（`MealDetailScreen`）。
+4. **计量单位三态全覆盖（`份量 | g | ml`）+ 多规格与自建单位**：
+   - 快速登记弹窗（`FoodQuantityDialog`）与独立食物详情页（`MealDetailScreen`）均须支持 **`份量`、`g`、`ml` 三种计量模式自由切换**（不得只支持 `g`；固态与液态食物均允许在 `份量 / g / ml` 三者间切换，固态与液态互切按 `1 g ≈ 1 ml` 密度兜底折算，选 `份量` 时按所选规格 `gramWeight` × 数量折算）。
+   - 在 `份量` 模式下支持选择食物库多规格（如鸡蛋的 `小个 / 中个 / 大个`，饮品的 `中杯 / 大杯`）并填入**几个**（支持小数如 `0.5`、`1.5` 及步进按钮），同时允许点击 **`+ 增加单位`** 新增自定义份量单位（持久化至 `FoodEntryPreferences`）以及删除自建单位。
+5. **【核心业务铁律】极简模式与复杂模式统一默认 `100g`（液态 `100ml`）+ 支持手动填写计算基准自动归百**：
+   - 在增加/修改食物页面（`EditMealScreen`），**无论处于极简模式（`CustomMealFormMode.simple`）还是复杂模式（`CustomMealFormMode.advanced`）**，营养成分默认计算基准**一律为 `100`（`100 g` 或 `100 ml`）**！
+   - **两种模式均开放手动修改「营养成分表计算基准」**（默认预填 `"100"`，提供 `100 / 30 / 50` 快捷胶囊并支持手动输入任意正数，如包装营养成分表按 **`30 g`** 标注，用户直接将基准填为 `30` 并照抄 `30 g` 对应的热量与营养素）。
+   - **实时预览 + 入库强制自动折算为 `100 g / 100 ml`**：当计算基准 `baseQty != 100` 时，界面实时展示折算后的每 `100 g/ml` 预览值；点击保存时，极简模式与复杂模式**统一通过 `factorTo100gFromBase(baseQty) = 100 / baseQty` 归一化后写入 `MealNutrimentsEntity` 的 `*100` 字段**（严禁再把极简模式当作不缩放的单份直接硬塞 `"100"` 跳过基准计算）。若用户填写了非 `100` 的计算基准（如 `30 g`）且未填单份克重，自动将 `servingQuantity` 设为该基准值（`30`），方便后续按 `1 份 (30 g)` 登记。
+6. **保留首页右下角快捷胶囊**：保留 `MainScreen._homeQuickActions`（`home-quick-food`、`home-quick-water`），合并进单个垂直磨砂玻璃胶囊容器。
+7. **遵守仓库规范（`AGENTS.md`）**：
+   - 保留全部既有 `Semantics(identifier:)`；位于 `Expanded` 等贪婪父级下的按钮语义节点必须加 `container: true`。
+   - `Row` 内标题使用 `Expanded` + `AutoSizeText`/`Text(maxLines: 1, overflow: TextOverflow.ellipsis)`，严禁与 `Spacer()` 抢宽度。
+   - 新增文案**仅改 `lib/l10n/intl_en.arb`** 并运行 `just gen_l10n`（先检索复用既有 key，严禁手改其他 `intl_*.arb`，严禁手改 `lib/generated/`）。
+   - 代码格式化遵循默认 80 列（`just format`）；Git 提交使用 Conventional Commits，**严禁包含任何 AI `Co-authored-by` trailer**。
 
 ---
 
-### 1.2 排版与等宽数字（`lib/core/styles/app_theme.dart`）
+## 1. 阶段一：真实透光磨砂玻璃与环境光基建（解决“像实心灰白块”的根因）
 
-1. 在 `appTextTheme(AppPalette p)` 的内部 helper `s(...)` 中：
-   - 保留 `fontFamily: 'Nunito'`。
-   - 增加 `height: 1.32`（用于 `bodyLarge` / `bodyMedium` / `bodySmall`）改善中英文混排呼吸感；标题类不强行加过高行高，避免破坏既有 `AutoSizeText` 计算。
-2. 暴露一个全局常量供所有数据数字复用（不强行全局替换普通文字）：
-   ```dart
-   const List<FontFeature> kTabularFigures = [FontFeature.tabularFigures()];
-   ```
-   应用位置：首页热量环中心数字、已摄入/运动消耗数字、宏观营养素克数、食物库热量与克重、待记托盘总热量、趋势页均值数字。
+当前 `main`（`176770e`）已存在初版 `GlassSurface`，但因不透明度偏高（`0.78–0.86`）且背后是纯平 `#F7F4EF` 画布、顶栏未透底，视觉上缺乏通透感。按以下参数精确升级：
 
----
+### 1.1 新建 `AmbientCanvas`（`lib/core/presentation/widgets/ambient_canvas.dart`）
+- 包裹主屏幕与核心二级页的画布背景，在顶部绘制柔和径向主色微光晕，使顶部/底部磨砂栏滚过内容时具备微妙光影层次；`MediaQuery.highContrastOf(context) == true` 时直接返回纯色 `palette.canvas`。
+  - Light：中心 `Alignment(0, -1.08)`，`radius: 1.15`，`[accent.withValues(alpha: 0.13), accent.withValues(alpha: 0.03), Colors.transparent]` 叠在 `palette.canvas` 上。
+  - Dark：`alpha: 0.19` -> `0.05` -> `Colors.transparent` 叠在 `palette.canvas` 上。
 
-### 1.3 `AppCard` 三级层级（`lib/core/presentation/widgets/app_card.dart`）
+### 1.2 升级 `GlassSurface`（`lib/core/presentation/widgets/glass_surface.dart`）
+- 保持构造函数签名与 `GlassIntensity { subtle, regular, sheet }` 兼容：
+  - `subtle`（吸顶 AppBar）：`sigma = 16`, 纵向线性渐变 `topAlpha = 0.58 (Light) / 0.56 (Dark)` -> `bottomAlpha = 0.72 (Light) / 0.70 (Dark)`。
+  - `regular`（悬浮底栏 / 待记托盘 / 右下角快捷胶囊）：`sigma = 22`, `topAlpha = 0.60 / 0.56` -> `bottomAlpha = 0.76 / 0.74`。
+  - `sheet`（底部模态弹窗）：`sigma = 28`, `topAlpha = 0.78 / 0.74` -> `bottomAlpha = 0.90 / 0.88`。
+- `BackdropFilter` 指定 `ImageFilter.blur(sigmaX: sigma, sigmaY: sigma, tileMode: TileMode.clamp)` 防止边缘采样黑边。
+- 保留顶部 `1.25px` 镜面高光弧线（`_GlassTopHighlightPainter`），高对比度模式下自动跳过 `BackdropFilter` 渲染实底 `palette.surface` + `1px palette.border`。
+- **注意同步更新单测**：`test/widget_test/glass_surface_test.dart` 中原本断言内层 `BoxDecoration.color == expectedFill`，改用 `LinearGradient` 后请同步更新测试断言校验 `decoration.gradient is LinearGradient` 及高对比度实底降级。
 
-新增枚举与可选参数（默认 `AppCardVariant.elevated`，**100% 向后兼容所有既有调用方**）：
-
-```dart
-enum AppCardVariant {
-  /// 主角卡片：细描边 + 克制柔影（blurRadius: 14, offset: Offset(0, 4)）
-  elevated,
-  /// 列表与分组卡片：仅 1px 细描边，无阴影，大幅减少多卡堆叠的视觉噪音
-  outlined,
-  /// 轻填充子块：surfaceSubtle 底色，无描边、无阴影
-  filled,
-}
-```
-
-- `elevated`：`color ?? palette.surface`，`border` 按 `bordered` 控制，`boxShadow: [BoxShadow(color: palette.shadow, blurRadius: 14, offset: const Offset(0, 4))]`（从原来的 `blurRadius: 18, offset: (0, 6)` 收敛得更轻盈）。
-- `outlined`：`color ?? palette.surface`，`border: Border.all(color: palette.border, width: Dimens.hairline)`，`boxShadow: null`。
-- `filled`：`color ?? palette.surfaceSubtle`，`border: null`，`boxShadow: null`。
-- 保留原有的 `Material(color: Colors.transparent, borderRadius: radius, clipBehavior: Clip.antiAlias, child: Padding(...))` 内部裁剪结构（**切勿把 `padding` 移回 `Container`**，见原文件 L49–L61 注释）。
+### 1.3 顶栏磨砂化（`HomeAppbar` & `MainAppbar`）与主壳层（`MainScreen`）
+- `lib/core/presentation/widgets/home_appbar.dart`：
+  - `backgroundColor: Colors.transparent`、`elevation: 0`、`scrolledUnderElevation: 0`。
+  - `flexibleSpace` 使用 `GlassSurface(intensity: GlassIntensity.subtle, borderRadius: BorderRadius.zero, showShadow: false)`。
+  - 左侧展示品牌圆标/Logo + 两行标题（主行「今天」（或对应日期语义）`titleMedium w800`，副行格式化月日星期 `labelSmall textMuted`）；右侧保留/提供圆形扫码快捷入口按钮（`36x36` 实底细框圆钮）与原有调试菜单（debug 模式下）。
+- `lib/core/presentation/widgets/main_appbar.dart`：同样使用 `GlassSurface(intensity: GlassIntensity.subtle, borderRadius: BorderRadius.zero, showShadow: false)`，标题左侧图标包裹 `34x34` 圆角 `10dp` 浅主色徽章（`accent.withValues(alpha: 0.12)`）。
+- `lib/core/presentation/main_screen.dart`：
+  - 外层包裹 `AmbientCanvas`；非 Demo 横幅态下 `extendBodyBehindAppBar: true`、`extendBody: true`，各主 Tab `ListView` 顶部 `padding` 补齐 `MediaQuery.paddingOf(context).top + kToolbarHeight + 12`。
+  - 居中 `+` 按钮（`fab-add-item`）使用 `50x50` 圆形主色微渐变 + `1.2px` 白色半透明内圈描边 + 柔和主色投影。
+  - `_homeQuickActions`（`home-quick-food`、`home-quick-water`）合并进同一个垂直 `GlassSurface(intensity: GlassIntensity.regular, borderRadius: BorderRadius.circular(26))` 胶囊内，中间以 `24x1px` `palette.border` 分隔，减少一次 `BackdropFilter`。
+- `lib/core/presentation/widgets/app_modal_sheet.dart`：顶部内嵌 `36x4dp` 圆角拖拽指示条（`textMuted.withValues(alpha: 0.30)`）。
 
 ---
 
-### 1.4 新建通用组件 `GlassSurface`（`lib/core/presentation/widgets/glass_surface.dart`）
+## 2. 阶段二：首页格局重构（对齐确认版预览 Screen 1）
 
-档位 A 的核心基础设施，统一封装磨砂玻璃渲染、动态强调色微着底、顶部高光与无障碍自动降级：
+对照 `docs/tier-a-ui-preview.html` 的 **「1. 首页」**：
 
-```dart
-enum GlassIntensity {
-  /// 顶部栏吸顶：sigma 14, opacity 0.80
-  subtle,
-  /// 悬浮底栏 / 底部待记托盘 / 快捷圆钮：sigma 18, opacity 0.78
-  regular,
-  /// 底部弹窗与抽屉：sigma 24, opacity 0.86
-  sheet,
-}
+### 2.1 页面模块顺序（`lib/features/home/home_page.dart`）
+1. **第 1 块：单卡合一 Hero 卡片（`DashboardWidget`）**
+2. **第 2 块：双捷并排卡片（`QuickWaterWidget` 在左 / `QuickWeightWidget` 在右，或响应式两列 `Row` 在超窄屏/超大字号下自动退化为纵向堆叠）**
+3. **第 3 块：低热量安全提示卡（条件渲染，保持原逻辑）+ 四餐分组卡片（`IntakeVerticalList`）**
 
-class GlassSurface extends StatelessWidget {
-  final Widget child;
-  final GlassIntensity intensity;
-  final BorderRadius borderRadius;
-  final EdgeInsetsGeometry? padding;
-  final bool showShadow;
-  final bool showTopHighlight;
+> **测试同步提醒**：`test/features/home/presentation/home_page_layout_test.dart`（约 L458–463）原先断言饮水卡片位于 `DashboardWidget` 上方；调整为「Hero 在上、饮水/体重双卡在下」后，请将该测试断言更新为验证 `DashboardWidget.bottom <= QuickWaterWidget.top`，保持布局防溢出测试有效。
 
-  const GlassSurface({
-    super.key,
-    required this.child,
-    this.intensity = GlassIntensity.regular,
-    this.borderRadius = Dimens.borderRadiusL,
-    this.padding,
-    this.showShadow = true,
-    this.showTopHighlight = true,
-  });
-}
-```
+### 2.2 合一 Hero 卡片（`lib/features/home/presentation/widgets/dashboard_widget.dart`）
+- 整张卡片采用单个 `AppCard(variant: AppCardVariant.elevated, borderRadius: 26)`：
+  - **顶栏行**：左侧标题（如今日能量预算，`labelMedium w700 textMuted`），右侧目标调节胶囊按钮（`Semantics(identifier: 'home-edit-goals')`，浅主色底 `accent.withValues(alpha: 0.12)`，展示赤字/盈余文案 + `Icons.tune_rounded`）。
+  - **中部核心行**：左侧「已摄入 + 目标值」、中央 `CircularPercentIndicator` 热量圆环（中心等宽大字展示剩余 kcal）、右侧「运动消耗 + 总消耗」，数字全部启用 `kTabularFigures`。
+  - **底部分割与三列宏量条**：上方 `1px palette.border` 分割线，下方三等分列展示**碳水 / 脂肪 / 蛋白质**（每列顶部名称 + 剩余克数着色文字、`6dp` 圆角进度条、底部 `已摄入 / 目标 g` 等宽小字）。
 
-实现要点：
-1. **自动降级**：检测 `MediaQuery.highContrastOf(context)` 为 `true` 时，跳过 `BackdropFilter`，直接渲染实底 `palette.surface` + `1px` `palette.border`，保证高对比无障碍模式下文字 100% 清晰。
-2. **标准渲染链路**：
-   - 外层 `DecoratedBox` 负责悬浮柔和投影（`showShadow` 为 true 时：浅色 `0 10px 26px rgba(43,42,39,0.11)`，深色 `0 12px 28px rgba(0,0,0,0.42)`）。
-   - 内层 `ClipRRect(borderRadius: borderRadius)` 包裹 `BackdropFilter(filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma))`。
-   - 内部 `DecoratedBox` 绘制：
-     - 柔和半透明填充（用当前 `Theme.of(context).colorScheme.primary` 做 4%–6% 微调色，遵循 `AppPalette.glassFill`）。
-     - `1px` `palette.glassBorder` 外框。
-     - 若 `showTopHighlight == true`，可用线性渐变或顶部 1px 柔和内高光条模拟 Android 17 / 液态玻璃的顶部反光边缘。
-   - 内部嵌套 `Material(color: Colors.transparent, child: Padding(padding: padding ?? EdgeInsets.zero, child: child))`，保证子级 `InkWell`/`IconButton` 水波纹正确绘制在玻璃层上并被圆角裁剪。
-3. **批量共享规则**：导航栏里的多个按钮、托盘里的多个控件**必须共享外层同一个 `GlassSurface`**，绝不能给每个子按钮各自套一个 `BackdropFilter`。
+### 2.3 双捷卡片精修（`quick_water_widget.dart` & `quick_weight_widget.dart`）
+- **饮水卡**：`AppCard(variant: AppCardVariant.outlined, borderRadius: 20)`，内部底层用 `FractionallySizedBox(widthFactor: progress)` 绘制 `waterColor` 柔和横向渐变液位背景（浅色 `0.16 -> 0.08`，深色 `0.24 -> 0.14`），左侧水滴图标 + 今日饮水 `ml / 目标 ml`，右侧 `32x32` 实心 `waterColor` 圆形 `+` 快捷加一杯按钮。
+- **体重卡**：同高 `AppCard(variant: AppCardVariant.outlined, borderRadius: 20)`，展示线性体重计图标、当前体重数值与近期变化量，点击保持原有记录体重交互。
+
+### 2.4 餐次分组卡片与去 Emoji（`intake_vertical_list.dart` & `intake_card.dart`）
+- 将每个餐次（早/午/晚/加餐）外层包裹为一张圆角 `24dp` 的 `AppCard(variant: AppCardVariant.outlined, padding: EdgeInsets.zero)`：
+  - **卡片顶栏（`palette.surfaceSubtle` 底 + 下方 `1px palette.border`）**：左侧 `32x32` 浅主色圆形线性餐次图标（如早餐日出、午晚餐餐具、加餐咖啡/碗，**严禁 Emoji**）+ `Expanded` 餐次标题与已摄入/目标 kcal 小字；右侧保留排序按钮（日记页）、`+ 记一笔` 胶囊按钮（`Semantics(identifier: 'intake-section-add')`）与更多菜单（`Semantics(identifier: 'intake-section-menu', container: true)`）。
+  - **组内食物条目（`IntakeCard`）**：取消单条独立外阴影卡片，改为组内平铺行并以 `1px palette.border` 细线分隔；左侧 `40x40` 圆角 `14dp` 实拍缩略图或中性线性图标占位（`palette.surfaceSubtle`），中部展示食物名、**真实份量描述 + 折合 g/ml**（如 `2 × 中个 · 100 g`）以及 `3.5px` 高的碳/脂/蛋彩色比例细条（`_MacroRatioStrip`），右侧等宽粗体显示 `kcal`。
 
 ---
 
-## 2. 重点模块：食物库录入界面精修与「最近」份量截断修复（Phase 1）
+## 3. 阶段三：食物库、多规格份量/g/ml 快速弹窗与独立详情页（对照预览 Screen 2 & 3）
 
-### 2.1 `FoodCategoryRail` —— 保持常驻，视觉升级（`lib/features/add_meal/presentation/widgets/food_category_browser.dart`）
+### 3.1 食物库界面（`AddMealScreen` / `FoodCategoryRail` / `MealItemCard` / `LogTray`）
+1. **常驻 `FoodCategoryRail`（`food_category_browser.dart`）**：宽度 `68–70dp`，底色 `palette.surfaceSubtle`，右侧 `1px` 分割线；选中项为圆角 `14dp` 浅主色胶囊并在左侧内嵌 `3x16dp` 圆角主色竖条。
+2. **紧凑顶部方法条（`add_food_methods.dart`）**：单行紧凑胶囊高度 `36–38dp`（扫标签 / 批量描述 / AI 识别），`palette.surfaceSubtle` 底 + `1px` 细框。
+3. **食物卡片（`meal_item_card.dart`）**：
+   - `AppCardVariant.outlined`，**点击卡片主体走 `_onItemPressed` 进入 `MealDetailScreen`；点击右侧 `36x36` 浅主色圆形 `+`（`meal-item-add`，外层保留 `48x48` 触控区）走 `onQuickAdd` 调起 `showFoodQuantitySheet`**。
+   - 在 `compact == true`（常驻侧边栏模式）下，使用 `Wrap` 完整展示：**食物全名（最多 2 行）**、**品牌 + 包装规格微标**、**每 `100 g/ml` 热量**、**可用份量规格摘要微标（若 `portions` 非空，如 `小个42g · 中个50g · 大个60g`）** 以及 **碳/脂/蛋彩色圆点数值微标**，彻底杜绝「最近」列表同名食物无法区分或份量被截断。
+4. **悬浮玻璃待记清单（`LogTray` + `add_meal_screen.dart`）**：
+   - 在 `LogTray`（`lib/features/add_meal/presentation/log_tray.dart`）补充 `totalCarbsGram`、`totalFatGram`、`totalProteinGram` 计算属性；底部悬浮玻璃栏收起态副标题展示 `总 kcal · 碳X 脂Y 蛋Z`，展开态顶部展示三营养素汇总条与每项的份量明细。
 
-- **位置**：`FoodCategoryRail`（L7–L82）。
-- **必须保持**：
-  - 在 `AddMealScreen` 中只要 `_catalog != null` 就**始终常驻显示**（无论当前选「全部」「最近」「收藏」还是「自建」）。
-  - 保留 `Semantics(identifier: 'food-category-rail')` 与每个分类项的 `Semantics(selected: active)`。
-- **视觉美化**：
-  - 宽度由 `76` 微调为 `70`（给右侧食物区多出 `6dp` 宝贵宽度，且 2–4 字中文分类仍单行/舒适显示）。
-  - 外底色由厚重的 `palette.surfaceMuted` 改为更清爽的 `palette.surfaceSubtle`，右侧加一条 `BorderDirectional(end: BorderSide(color: palette.border, width: Dimens.hairline))`。
-  - 选中项改用**圆角胶囊高亮**：`Padding(horizontal: 6, vertical: 2)` + `Container` 圆角 `Dimens.radiusS`（14），选中时填充 `accent.withValues(alpha: 0.13)`，文字 `accent` + `FontWeight.w700`；未选中透明底 + `palette.textMuted` + `FontWeight.w500`；取消原来的硬白切块和直角左竖线。
+### 3.2 多单位（`份量 | g | ml`）+ 多规格与自建单位编辑器（`FoodQuantityDialog` & `MealDetailBottomSheet`）
+这是用户重点指出的核心交互，**快速登记玻璃弹窗（`FoodQuantityDialog`）与独立食物详情页（`MealDetailScreen` 内的 `MealDetailBottomSheet`）共用同一套能力**：
 
----
+1. **快速弹窗顶部实时营养看板（`food_quantity_dialog.dart`）**：
+   - 顶中 `36x4dp` 拖拽条；食物标题 + 品牌规格副标题 + 右上角关闭圆钮（`food-quantity-close`）。
+   - 热量行：左侧主色大字实时显示当前所选份量折算后的 `kcal`（`kTabularFigures`）+ 份量摘要（如 `2 × 中个 (100 g)`），右侧浅主色胶囊实时显示折算基准量（如 `折合 100 g` 或 `折合 380 ml`）。
+   - 三列宏量卡片行：碳水 / 脂肪 / 蛋白质三张圆角 `15dp` 浅透实底小卡，实时随输入联动变化。
+   - 底部双按钮：左侧次级按钮 **「完整详情」**（携带当前已选的单位模式、规格与数量跳转 `MealDetailScreen`），右侧主色胶囊按钮 **「确认份量 · 加入清单」**（`meal-detail-add`）。
+2. **三态单位自由切换（`meal_detail_bottom_sheet.dart` — `Semantics(identifier: 'meal-detail-unit')`）**：
+   - 分段控制器提供 **`份量`（`serving`）| `克 (g)`（`g`）| `毫升 (ml)`（`ml`）** 三个选项，**三个选项始终可点击启用**（移除原先固态禁用 `ml`、液态禁用 `g`、无内置份量时禁用 `serving` 的锁死限制）：
+     - 当食物尚无预设 `portions` 而用户切到 `份量` 模式时，直接引导/展开新增自定义份量单位（或提供默认 `1 份 = 100 g/ml` 并支持立即添加新规格）。
+     - 在 `g` 与 `ml` 间切换时，保持折算基础量平滑过渡（默认按 `1 g = 1 ml` 折算至 `MealEntity` 的基准单位计算营养素，并在 `LogTrayItem` 的 `amountLabel` 中保留用户所选显示单位 `g` 或 `ml`）。
+3. **多规格份量选择 + 填几个 + 新增/删除自建单位**：
+   - 在 `份量` 模式下：
+     - 展示该食物的所有可用规格胶囊/选择器（`Semantics(identifier: 'meal-detail-portion', container: true)`），清晰显示规格名与单份对应量（如鸡蛋：`小个 42g`、`中个 50g`、`大个 60g`；拿铁：`中杯 300ml`、`大杯 380ml`）。
+     - 紧随规格区提供 **`+ 增加单位`** 按钮（`Semantics(identifier: 'food-add-custom-portion')`）：允许填写**单位名称**（如 `土鸡蛋` / `自家马克杯` / `1 平勺`）+ **单份对应数值** + **单位（`g` 或 `ml`）**，通过 `FoodEntryPreferences.savePortion` 持久化，保存后立即选中该规格；选中自建规格时显示删除入口（`Semantics(identifier: 'food-delete-custom-portion')`）。
+     - 数量输入区（`Semantics(identifier: 'meal-detail-quantity')`）：支持两侧 `- / +` 步进微调（`份量` 模式步长 `0.5` 或 `1`，`g` 步长 `10`，`ml` 步长 `50`）、中间直接键盘输入数字（如几个鸡蛋），下方提供上下文快捷预设胶囊（`份量` 模式：`0.5 / 1 / 1.5 / 2 / 3 / 4`；`g` 模式：`30g / 50g / 100g / 150g / 200g`；`ml` 模式：`150ml / 250ml / 300ml / 380ml / 500ml`）。
 
-### 2.2 `MealItemCard` —— 彻底修复「最近」筛选份量显示不全 + 去阴影减噪（`lib/features/add_meal/presentation/widgets/meal_item_card.dart`）
-
-- **问题定位**：
-  - 当前 `compact == true`（L57–L138，常驻侧边栏存在时启用）存在三个痛点：
-    1. 热量/单位行使用 `Text.rich(..., maxLines: 1, overflow: TextOverflow.ellipsis)`，在 `70dp` 常驻侧边栏 + `48dp` 右侧 `+` 按钮挤压下极易被截断成 `...`。
-    2. `compact == true` 分支**完全没有展示 `packageQuantity` / 包装份量规格**（而非紧凑模式 L180–L187 却展示了 `MealValueUnitText`），导致用户在「最近」里搜“麦片”等同名多规格食物时，无法区分不同品牌/包装/份量规格。
-    3. 每张卡片都套了默认 `elevated` 重阴影，在窄列下显得非常拥挤杂乱。
-- **具体修改规格（`compact == true` 分支，L57–L138）**：
-  1. **卡片降噪与空间释放**：
-     - `AppCard` 传入 `variant: AppCardVariant.outlined`、`borderRadius: Dimens.radiusM`（20）。
-     - 卡片内边距调整为 `EdgeInsets.fromLTRB(12, 10, 4, 10)`，外边距 `EdgeInsets.symmetric(vertical: 4, horizontal: 6)`（确保与左侧分割线及屏幕右边缘有呼吸感）。
-  2. **完整、防截断的身份与份量排版（专门解决同名食物辨识与「最近」份量截断）**：
-     - **第 1 行（食物名）**：保留 `Text(mealEntity.name ?? '?', maxLines: 2, overflow: TextOverflow.ellipsis)`，`titleSmall` + `w700` + `palette.textStrong`。
-     - **第 2 行（品牌 + 包装/份量规格，可自然换行）**：
-       - 只要 `mealEntity.brands` 非空 或 `packageQuantity != null`（注意按既有规则处理 `local_` 来源或统一在有有效份量时展示），使用 **`Wrap(spacing: 6, runSpacing: 2)`** 展示：
-         - 品牌名：`Text(mealEntity.brands!.trim(), maxLines: 2, overflow: TextOverflow.ellipsis, style: bodySmall muted)`
-         - 包装/规格份量（若存在 `packageQuantity != null`）：用轻量胶囊或清晰文本展示完整 `MealValueUnitText`（例如 `500 g`、`350 ml`、`1 袋`），**不得被强行压成单行截断**。
-     - **第 3 行（热量 + 单位 + 生熟重说明，使用 `Wrap` 彻底禁止截断）**：
-       - **移除 `maxLines: 1` 硬截断**，改为 `Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center)`：
-         - 热量数值：`EnergyDisplay.formatWithUnit(context, energy)`（加粗 `w700`，`palette.textStrong`，启用 `kTabularFigures`）
-         - 基准单位：`'/ 100 ${mealEntity.isLiquid ? s.milliliterUnit : s.gramUnit}'`（`bodySmall`，`palette.textMuted`）
-         - 生熟重标签（若 `foodWeightBasisLabel(s, mealEntity.name)` 非空）：以极简浅底微标（`palette.surfaceSubtle`，圆角 6，`padding: symmetric(horizontal: 6, vertical: 1)`）显示，避免与热量挤在一起被截断。
-         - 若食物是食谱（`mealEntity.source == MealSourceEntity.recipe`），同样作为微标放进 `Wrap`。
-  3. **右侧 `+` 按钮保持强制克重确认**：
-     - 保持 `Semantics(identifier: 'meal-item-add')` 与 `48x48` 最小触控区不变。
-     - `onPressed` 保持 `onQuickAdd ?? () => _onItemPressed(context)`（在 `AddMealScreen` 中已绑定 `_onQuickAddToTray` → `showFoodQuantitySheet`，**严禁改为直接入托盘**）。
-     - 视觉精修：改为柔和圆形浅底按钮（`IconButton.filledTonal` 风格，背景 `accent.withValues(alpha: 0.12)`，图标 `Icons.add_rounded`，前景色 `accent`，视觉尺寸 `36x36` 居中于 `48x48` 触控热区内）。
-  4. **非紧凑分支（`compact == false`，L139–L273）**：同样将 `AppCard` 切为 `AppCardVariant.outlined`，热量数字应用 `kTabularFigures`。
+### 3.3 单独食物登记页（`lib/features/meal_detail/meal_detail_screen.dart`）
+- 顶部磨砂栏带收藏星标与 **「改营养/单位」** 胶囊按钮（跳转 `EditMealScreen`）。
+- 页面主体按三张 `AppCardVariant.outlined` 卡片清晰分层：
+  1. 三态份量/规格/数量编辑卡片（复用上述升级后的份量控件）。
+  2. 当日热量预算影响卡片（`DailyKcalOverview` 计入后占今日总预算进度条 + 三列宏量克数卡）。
+  3. 按当前折算量实时计算的完整营养成分明细表（`MealDetailNutrimentsTable`）。
+- 底部固定操作栏升级为悬浮 `GlassSurface(intensity: GlassIntensity.regular)`。
 
 ---
 
-### 2.3 顶部控件精修（保留全部功能与标识）
+## 4. 阶段四：AI 食物识别、营养成分表识别、增加/修改食物营养（对照预览 Screen 4, 5, 6）
 
-1. **`MealSearchBar`（`lib/features/add_meal/presentation/widgets/meal_search_bar.dart`）**：
-   - 输入框 `fillColor`：浅色使用 `palette.surface`（配 `1px` `palette.border`），深色使用 `palette.surfaceSubtle`，比原先 `surfaceMuted` 更通透清晰。
-   - 保留右侧搜索提交按钮（`Semantics(identifier: 'meal-search-submit')`），将其尺寸收得与 `compact` 输入框高度对齐，圆角统一为 `Dimens.borderRadiusL`（或圆形 `CircleBorder`），减少突兀的方正感。
-2. **`AddFoodMethodTiles`（`lib/features/add_meal/presentation/widgets/add_food_methods.dart`）**：
-   - 保留原有全部方法入口与全部 `Semantics(identifier:)`。
-   - `_MethodTile` 背景由 `palette.surfaceMuted` 改为 `palette.surfaceSubtle`，边框保持极细 `palette.border`，图标着 `Theme.of(context).colorScheme.primary`，视觉更轻盈。
-3. **来源筛选 Chips（`AddMealScreen._buildSourceChips`，L754–L799）**：
-   - 选中态改为 `accent` 底 + `onPrimary` 字（或 `accent` 14% 浅底 + `accent` 粗字 + `1px` `accent` 边框），与未选中 `surfaceSubtle` 拉开一眼可辨的对比度。
+### 4.1 AI 食物识别页（`lib/features/add_meal/presentation/screens/bulk_add_screen.dart`）
+- 顶部磨砂栏右侧支持切换目标餐次；主体顶部提供「拍照识餐 | 描述 / 语音」双态分段胶囊，移除一切装饰性 Emoji。
+- 保留透明 AI 提示横幅（说明结果为 AI 估算，请核对份量）。
+- 识别结果列表包裹于 `AppCardVariant.outlined` 分组卡片内，行间 `1px` 分割线：每行支持勾选框、直接编辑数量、切换 `份量 / g / ml`（或点击细调调起 `showFoodQuantitySheet` 选小/中/大个及替换匹配食物）。
+- 底部采用悬浮 `GlassSurface(intensity: GlassIntensity.regular)` 实时汇总已勾选项数与总 `kcal`。
 
----
+### 4.2 营养成分表识别页（`lib/features/add_meal/presentation/screens/nutrition_label_screen.dart`）
+- 上方展示成分表缩略图与识别状态卡片；下方拆分为两张清晰的 `AppCardVariant.outlined` 卡片：
+  1. **识别信息与参考基准**：食物名称、品牌、包装标签基准量（支持 `100 g`、`100 ml` 或手动输入单份基准克/毫升数）及可选常用份量名（如 `1 平勺 = 30 g`）。
+  2. **营养成分核对**：右上角支持 `kcal / kJ` 单位切换，双列圆角子块核对能量、蛋白质、脂肪、碳水、膳食纤维、钠；保存时统一折算为每 `100 g / 100 ml` 入库。
 
-### 2.4 底部待记托盘 `LogTray` 升级为档位 A 悬浮磨砂玻璃（`lib/features/add_meal/presentation/add_meal_screen.dart`）
+### 4.3 增加食物与修改营养成分页（`lib/features/edit_meal/presentation/edit_meal_screen.dart` & `edit_meal_bloc.dart`）
 
-- **改动位置**：`AddMealScreen._buildScaffold`（L301–L308）与 `_buildTrayFooter()`（L415–L570）。
-- **实现方式**：
-  - 将 `Scaffold` 的 `body` 改为 `Stack`（或保持 `bottomNavigationBar` 为 `null`、`extendBody: true` 并将悬浮托盘用 `Positioned(left: 12, right: 12, bottom: ...)` 叠放于列表上方），同时给食物列表和左侧分类栏的底部加上对应的动态 `bottomPadding`（约 `88dp`），使食物列表滚动时**真实穿过玻璃托盘背后**！
-  - 注意键盘弹出适配：托盘底部偏移遵循 `MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom + 8`。
-  - 使用单个 `GlassSurface(intensity: GlassIntensity.regular, borderRadius: Dimens.borderRadiusL)` 包裹整个 `_buildTrayFooter()`（包括展开时的 `_trayList` 清单区域与底部的「待记录清单 + 记录按钮」栏，整个托盘共享 **1 次** `BackdropFilter`）。
-  - 保留所有既有 `Semantics(identifier:)`：`add-meal-review-tray`、`food-tray-collapse`、`food-tray-save-recipe`、`food-tray-view-all`、`add-meal-tray-clear`、`add-meal-tray-list` 等。
-  - 在收起态的托盘副标题（热量下方或同行），用等宽数字展示总热量；若空间充足且 `_logTray` 非空，可保持简洁清晰，不溢出。
+> **重点改造项（严格落实用户最新指令）**：当前代码中 `CustomMealFormMode.simple` 隐藏了计算基准与单位，提示“按 1 份填写”并在保存时写死 `"100"`（见 `edit_meal_screen.dart` L358–363、L480、L817–857）。**必须将其彻底统一为「极简与复杂模式均默认以 100g（液态 100ml）为准，且均支持手动填写计算基准（如 30g）并在入库时自动折算为 100g/100ml」！**
 
----
-
-### 2.5 全局弹窗与份量输入面板玻璃化（一次改动惠及全 App）
-
-1. **`AppModalSheet`（`lib/core/presentation/widgets/app_modal_sheet.dart`）**：
-   - L46–L64：将内部 `Material(color: colors.surface, borderRadius: BorderRadius.circular(24), ...)` 替换为 `GlassSurface(intensity: GlassIntensity.sheet, borderRadius: BorderRadius.circular(26), padding: EdgeInsets.zero, child: ...)`（保留 `panelKey` 挂在 `GlassSurface` 或内层 `Material` 上，确保既有 Widget Test 通过）。
-   - L70–L80：底部独立的关闭圆钮也改为轻磨砂圆形底（或半透明高对比底），保留 `closeIdentifier ?? '$identifier-close'`。
-   - **自动覆盖**：`FoodQuantityDialog`（份量/克重二次输入面板）、`AddItemBottomSheet`（录入中心）、`AddFoodMethodTiles` AI 选择抽屉等全部自动升级为档位 A 磨砂玻璃弹窗。
-2. **`FloatingCardPanel`（`lib/core/presentation/widgets/floating_card_panel.dart`）**：
-   - 同样将 L28–L36 的实底 `Material` 替换为 `GlassSurface(intensity: GlassIntensity.sheet, borderRadius: Dimens.borderRadiusXL)`，保留 `closeIdentifier`。
-3. **`FoodQuantityDialog`（`lib/core/presentation/widgets/food_quantity_dialog.dart`）**：
-   - 保持全部克重输入、单位切换、快捷份量逻辑不变；确保克重输入框与实时热量/营养素数字启用 `kTabularFigures`，并在透明玻璃底板上拥有清晰实底输入区（`palette.surface`）以保证对比度。
-
----
-
-## 3. 主导航与首页右下角玻璃圆钮升级（Phase 2）
-
-### 3.1 `MainScreen` 底部悬浮磨砂胶囊导航栏（`lib/core/presentation/main_screen.dart`）
-
-- **大框架保持不变**：依然是 **4 个导航项（`nav-home`、`nav-diary`、`nav-trends`、`nav-you`）+ 居中 `+` 按钮（`fab-add-item`）**，顺序、图标语义、全部 `Semantics(identifier:)` 完全保留。
-- **档位 A 升级**：
-  - `Scaffold` 启用 `extendBody: true`。
-  - 底部导航不再用贴边实白 `BottomAppBar`，改为 `SafeArea(top: false, child: Padding(padding: EdgeInsets.fromLTRB(12, 0, 12, 8), child: GlassSurface(intensity: GlassIntensity.regular, borderRadius: BorderRadius.circular(28), ...)))`，整条导航栏共享 **1 次** `BackdropFilter`。
-  - `_NavItem` 选中态：给图标区或整体增加柔和圆角胶囊底色 `Theme.of(context).colorScheme.primary.withValues(alpha: 0.13)`，选中色为主色，未选中为 `palette.textMuted`，大字体下高度自适应不溢出（保留原有 `textScaler` 高度补偿思路）。
-  - 居中 `_addButton`：圆形或圆角 `22dp` 主色按钮，加顶部细微高光与柔和主色投影（`accent.withValues(alpha: 0.30)`），不叠额外 `BackdropFilter`。
-  - 各主 Tab 页面（`HomePage`、`DiaryPage`、`TrendsPage`、`ProfilePage`）的 `ListView` 底部 `padding` 统一确保留出至少 `96dp`（首页需计入 `_homeQuickActions` 高度），防止最后一条内容被悬浮底栏遮挡。
-
-### 3.2 保留并升级 `_homeQuickActions` 为磨砂玻璃圆钮（`lib/core/presentation/main_screen.dart` L242–L298）
-
-- **产品方已明确拍板：必须保留这两个右下角快捷按钮**（`home-quick-food`、`home-quick-water`）。
-- **升级规格**：
-  - 保留 `Semantics(identifier: id)`、`_quickActionSize = 48.0` 触控区、点击回调 `_openFood` / `_openWater` 与位置不变。
-  - 将内部 `Container`（L278–L294）升级为 `GlassSurface(intensity: GlassIntensity.regular, borderRadius: BorderRadius.circular(20), showTopHighlight: true)` 包裹 `40x40` 圆形玻璃钮，图标颜色：
-    - `home-quick-food`：`Theme.of(context).colorScheme.primary`
-    - `home-quick-water`：`palette.waterColor`（与饮水语义色统一）
-  - **性能优化**：可将两个按钮垂直放进**同一个胶囊形 `GlassSurface` 容器**内（上下两个按钮用极细横线分隔，类似 Android 17 的音量条胶囊），既更精致又把 2 次 `BackdropFilter` 合并成 **1 次**。
-
-### 3.3 `AddItemBottomSheet` 与顶部栏微调
-
-- **`AddItemBottomSheet`（`lib/core/presentation/widgets/add_item_bottom_sheet.dart`）**：
-  - 保持现有 6 宫格 + 底部运动/食谱按钮大结构不变，保留全部 `Semantics(identifier:)`。
-  - `_entry` 卡片改用 `AppCardVariant.filled`（底色在玻璃弹窗内用 `palette.surface.withValues(alpha: 0.72)` + `1px` `palette.border`），图标放进 `36x36` 柔和主色浅底圆形容器中（饮水入口用 `palette.waterColor`），观感立显精致。
-- **`HomeAppbar` & `MainAppbar`**：
-  - 保持简洁，标题样式统一、行内标题防溢出不变；如需顶部滚动通透感，可在后续或 `AppBarTheme` 中微调 `scrolledUnderElevation: 0` 与轻底色，避免引入多余复杂度。
+具体实现步骤：
+1. **默认预填 `"100"`**：
+   - 在 `didChangeDependencies` 初始化时，将 `_baseQuantityTextController.text` 默认设为 `"100"`（无论是新建食物还是编辑已有食物——因为已有食物存储在 `MealNutrimentsEntity` 中的 `*100` 字段本身就是每 `100 g/ml` 的归一化值）。
+   - 基础单位选择器 `selectedUnit` 精简收敛为清晰的 **`g`（固态）| `ml`（液态）** 二选一（兼容历史 `'g/ml'` 自动映射为 `isLiquid ? 'ml' : 'g'`，英制模式下遵循既有 `oz / fl.oz` 显示转换）。
+2. **极简模式与复杂模式共享「基础单位 + 营养成分表计算基准」卡片**：
+   - 将单位切换（`Semantics(identifier: 'edit-meal-unit-selector')`）与营养表计算基准输入框（`Semantics(identifier: 'edit-meal-base-quantity')`，绑定 `_baseQuantityTextController`）移出 `if (!isSimple)`，在**极简模式与复杂模式下始终显示**！
+   - 在计算基准输入框旁提供 **`100`（默认）/ `30` / `50`** 快捷预设胶囊：当包装营养成分表按 `30 g` 标注时，用户点 `30g`（或手填任意正数如 `28`、`45`），下方四大营养素输入框标签动态同步为 `热量 (kcal / 30g)`、`碳水 (g / 30g)`、`脂肪 (g / 30g)`、`蛋白质 (g / 30g)`。
+3. **实时「入库自动归百预览条」（`Semantics(identifier: 'edit-meal-normalized-preview')`）**：
+   - 监听 `_baseQuantityTextController` 与四个核心营养素控制器：使用 `final factor = factorTo100gFromBase(_baseQuantityTextController.text);` 实时计算并展示归一化后的每 `100 g/ml` 热量与碳/脂/蛋数值（当 `baseQty != 100` 时高亮提示：`食物库将自动按 ×3.33 折算为标准每 100 g 存储：...`）。
+4. **统一的归百保存逻辑（`_save` 方法）**：
+   - **极简模式（`CustomMealFormMode.simple`）**：
+     - 读取 `final baseQtyText = _baseQuantityTextController.text.trim().isEmpty ? '100' : _baseQuantityTextController.text.trim();` 及 `final baseQty = double.tryParse(baseQtyText) ?? 100.0;`（校验 `baseQty > 0`）。
+     - 对输入的营养素执行与复杂模式一致的合理性校验（单项宏量不超过 `baseQty`、三项总和不超过 `baseQty * 1.05`、kcal 不超过 `baseQty * 9`）。
+     - 空宏量字段依然走 `_simpleFieldOrZero(...)` 转为 `'0'`（保持 `edit_meal_simple_empty_field_test.dart` 契约不变）。
+     - 若用户填了非 `100` 的基准（如 `30`）且未单独设置 `servingQuantity`，将 `servingQuantity` 设为 `baseQtyText`（`"30"`），并把 `baseQtyText` 传给 `_editMealBloc.createNewMealEntity(...)`——由 `createNewMealEntity` 内部乘 `factorTo100gFromBase(baseQtyText)` 自动将 `30 g` 的营养值折算为标准 `100 g` 存入 `MealNutrimentsEntity`！
+   - **复杂模式（`CustomMealFormMode.advanced`）**：
+     - 在极简模式全部字段基础上，额外展示：**条形码输入与扫码**（`edit-meal-barcode-input` / `edit-meal-barcode-scan`）、**包装总量与多规格常用份量管理**（对接 `FoodEntryPreferences` 增删如 `小个=42g / 中个=50g / 大个=60g`）、以及 **10 项细分微量营养素**（折叠/展开面板，同样按 `baseQtyText` 自动乘 `100 / baseQty` 归百保存）。
+5. **多语言文案更新（仅改 `lib/l10n/intl_en.arb`）**：
+   - 更新或新增极简模式说明文案（英文模板如 `"Default per 100g/ml. Change the reference amount (e.g. 30g) to match a package label — values are automatically converted to per 100g/ml when saved."`），严禁手改非英文 `.arb`。
 
 ---
 
-## 4. 首页 / 日记 / 趋势 / 个人页视觉精修（Phase 3）
+## 5. 阶段五：日记页与趋势页统一精修（对照预览 Screen 7 & 8）
 
-在不改变任何模块布局骨架的前提下，完成全 App 的卡片降噪、饮水语义色统一与数字对齐：
-
-1. **首页仪表盘（`lib/features/home/presentation/widgets/dashboard_widget.dart`）**
-   - 主热量圆环卡保持 `AppCardVariant.elevated`（全场唯一视觉主角）。
-   - 下方的目标/赤字条（`home-edit-goals`）与 3 个 `_MacroTile` 切为 `AppCardVariant.outlined`（去厚阴影）。
-   - `AnimatedFlipCounter`、`_MiniStat` 数值、`_MacroTile` 克数全部加上 `fontFeatures: kTabularFigures`。
-2. **首页饮水与体重胶囊（`quick_water_widget.dart`、`quick_weight_widget.dart`）**
-   - `QuickWaterWidget`：
-     - L60 图标颜色从 `palette.protein` 改为 **`palette.waterColor`**。
-     - 在胶囊 `Container` 内增加 `ClipRRect` + `Stack`，底层绘制随 `(waterMlToday / waterGoalMl).clamp(0.0, 1.0)` 动态宽度的水蓝色柔和进度填充层（`palette.waterColor.withValues(alpha: isDark ? 0.22 : 0.14)`），数字启用 `kTabularFigures`。
-   - `QuickWeightWidget`：保持结构与 `home-weight-chip` 不变，数字启用 `kTabularFigures`。
-3. **餐次食物卡片（`lib/core/presentation/widgets/intake_card.dart`）**
-   - L84 `AppCard` 切为 `AppCardVariant.outlined`（告别每条食物拖着厚重阴影）。
-   - 热量与宏观数值启用 `kTabularFigures`。
-   - 保持所有 `Semantics(identifier:)` 与现有操作菜单完全不变。
-4. **日记页（`lib/features/diary/diary_page.dart`）**
-   - `diary-jump-today` 图标按钮（L143–L151）视觉精修为柔和圆角浅底按钮（保留原 `Semantics(identifier: 'diary-jump-today')`），`ListView` 底部留白适配悬浮底栏。
-5. **趋势页（`lib/features/trends/presentation/trends_page.dart`）**
-   - `_WaterTrendCard`（L380）：颜色从 `palette.proteinColor` 改为 **`palette.waterColor`**，全 App 饮水色彻底统一。
-   - `_StreakCard` 及辅助卡片切为 `AppCardVariant.outlined`，核心图表卡保持 `AppCardVariant.elevated`，底部留白适配悬浮底栏。
-6. **个人与设置分组（`lib/core/presentation/widgets/section_group.dart`）**
-   - L64 `AppCard` 切为 `AppCardVariant.outlined`，长列表设置页更清爽。
+1. **日记页（`diary_page.dart` & `diary_table_calendar.dart`）**：
+   - 日历外层改用 `AppCardVariant.outlined`（无阴影）；选中非今日时展示圆角 `14dp` 浅主色「回到今天」胶囊；下方餐次列表自动继承阶段二的分组卡片与零 Emoji 设计。
+2. **趋势页（`trends_page.dart`）**：
+   - 饮水趋势柱状图与均值文字统一使用 `palette.waterColor`（严禁混用蛋白质语义色）；连续达标卡用 `outlined`，图表卡用 `elevated` 柔影，所有统计数字应用 `kTabularFigures`。
 
 ---
 
-## 5. 不可破坏的 `Semantics(identifier:)` 保护清单
+## 6. 自动化测试与 Antigravity 审查验收矩阵（Definition of Done）
 
-执行过程中以下高频测试标识**严禁修改或删除**（非完整清单，改动涉及的任意文件均须逐一核对保留）：
+Codex 完成开发后，必须确保以下新增/更新测试与全局检查全部通过，随后交由 Antigravity 逐项核验：
 
-- 主导航与首页：`nav-home`、`nav-diary`、`nav-trends`、`nav-you`、`fab-add-item`、`home-quick-food`、`home-quick-water`、`home-kcal-gauge`、`home-edit-goals`、`home-water-chip`、`home-weight-chip`、`home-macro-carbs`、`home-macro-fat`、`home-macro-protein`、`intake-item-menu`、`intake-section-add`、`intake-section-menu`
-- 录入弹窗：`logging-hub`、`logging-record-meal`、`logging-record-water`、`logging-nutrition-label`、`logging-food-library`、`logging-ai-photo`、`logging-ai-describe`、`add-item-activity`、`add-item-recipes`
-- 食物库录入页：`food-category-rail`、`meal-search-field`、`meal-search-submit`、`add-meal-method-barcode`、`add-meal-method-local-batch`、`add-meal-method-ai`、`add-meal-source-favourites`、`add-meal-source-custom`、`meal-item-add`、`add-meal-review-tray`、`add-meal-tray-list`、`add-meal-tray-clear`、`food-tray-collapse`、`food-tray-save-recipe`、`food-tray-view-all`
-- 日记与趋势：`diary-jump-today`、`trends-range-selector`
+### 6.1 必补/必改单元测试与组件测试
+1. **`test/unit_test/edit_meal_simple_mode_scale_test.dart`（扩展）**：
+   - 保留 `factorTo100gFromBase('100') == 1.0` 与 `'0'` 防 `NaN` 回归测试。
+   - 新增测试用例：验证 `30 g` 基准（如输入 `128 kcal, C 17.6g, F 4.3g, P 3.4g`）经 `createNewMealEntity` 在**极简模式与复杂模式**下均精确归百为 `426.7 kcal, C 58.7g, F 14.3g, P 11.3g`（误差 `< 0.1`）。
+2. **`test/widget_test/glass_surface_test.dart`（同步更新）**：适配渐变半透明填充与 `MediaQueryData(highContrast: true)` 实底降级断言。
+3. **`test/features/home/presentation/home_page_layout_test.dart`（同步更新）**：验证合一 Hero `DashboardWidget` 位于双捷卡片（`QuickWaterWidget` / `QuickWeightWidget`）上方，且窄屏/大字号下无任何 `RenderFlex` 溢出。
+4. **多规格份量与三态单位组件测试（新增或扩展 `quick_serving_chips_widget_test.dart` / `logging_dialog_layout_test.dart`）**：
+   - 验证 `FoodQuantityDialog` / `MealDetailBottomSheet` 中 `份量 | g | ml` 三段均可切换；选择鸡蛋多规格（小个/中个/大个）并修改数量时，实时 `kcal` 与三列宏量卡片数值准确更新；新增自建份量单位后立即可选。
 
----
-
-## 6. 交付与验收命令（每阶段必须全部通过）
-
-每个 Phase 完成后，执行者必须按顺序运行以下检查并确保全绿：
-
+### 6.2 交付前必跑命令（必须 0 Error / 0 Warning / 全绿）
 ```sh
-# 1. 代码格式化检查（80 列，不触碰 lib/generated/）
+just gen_l10n
 just format
-
-# 2. 静态分析（零 warning / 零 error）
 flutter analyze
-
-# 3. 如有改动 intl_en.arb（本方案预计无需改动文案），验证 l10n
-just check_l10n
-
-# 4. 全量测试
 just test
+TZ=Europe/Berlin flutter test
 ```
 
-### 必须补充的单元测试 / Widget 测试
-1. **`test/widget_test/glass_surface_test.dart`**：
-   - 默认模式渲染 `BackdropFilter`；
-   - `MediaQuery(data: MediaQueryData(highContrast: true))` 下自动降级、不渲染 `BackdropFilter`。
-2. **`test/widget_test/meal_item_card_compact_test.dart`**：
-   - 在 `width: 260` + `TextScaler.linear(1.5)` 下渲染包含长名称、品牌、包装份量规格、热量/单位与生熟重标签的 `MealItemCard(compact: true)`，验证**无溢出异常**且全部份量/品牌/热量文本均完整渲染。
-3. **回归确认（既有测试 + 补测）**：
-   - 食物库在「最近」标签下 `food-category-rail` 依然存在且可见；
-   - 点击 `meal-item-add` 仍弹出 `FoodQuantityDialog` 而非直接写入 `LogTray`；
-   - 首页 `home-quick-food` 与 `home-quick-water` 仍存在且可正常点击触发。
-
----
-
-## 7. Commit 建议
-
-按 Phase 分 4 个独立 commit（遵循 Conventional Commits，**不附带任何 AI Co-authored-by trailer**）：
-1. `feat(ui): add GlassSurface, AppCard variants, and water palette token`
-2. `feat(add-meal): polish food library UI, glass tray, and fix compact portion truncation`
-3. `feat(nav): upgrade bottom bar, quick actions, and modal sheets to frosted glass`
-4. `style(ui): refine cards, hydration progress chip, and tabular numerals across tabs`
+### 6.3 Antigravity 逐项审查核对表（AC Matrix）
+- [ ] **AC-GLOBAL-01**：`rg "[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]" lib/` 检查新增/修改 UI 代码无任何可爱 Emoji。
+- [ ] **AC-GLOBAL-02**：`git status` / `git diff` 确认未手改非英文 `intl_*.arb`，未提交 `lib/generated/`，commit log 无 AI `Co-authored-by`。
+- [ ] **AC-HOME-01 ~ 04**：首页顶栏磨砂透底 + `AmbientCanvas`；Hero 能量环与三大营养素单卡合一；饮水（渐变蓝液面）/体重双卡位于 Hero 下方；餐次分组卡片化；右下角玻璃快捷胶囊保留且全部 `Semantics` 完好。
+- [ ] **AC-LIB-01 ~ 04**：食物库左侧 `FoodCategoryRail` 全筛选态常驻；最近列表不截断；点卡片进 `MealDetailScreen`、点 `+` 弹玻璃份量窗；弹窗与详情页均支持 `份量 / g / ml` 三态切换、多规格份量（小/中/大个 + 数量）及 `+ 增加单位`。
+- [ ] **AC-AI-LBL-01 ~ 03**：AI 食物识别页（拍照 + 文本/语音）支持单行份量/g/ml 调整与底部玻璃汇总；营养成分表识别页支持 `g / ml / 按份` 基准核对与 `kcal / kJ` 切换。
+- [ ] **AC-EDIT-01 ~ 04**：增加/修改食物页在**极简模式与复杂模式**下均默认以 `100 g`（液态 `100 ml`）为准，均支持手动修改营养表计算基准（如按 `30 g` 填写），实时展示每 `100 g/ml` 折算预览，保存后食物库自动归一化存储为标准每 `100 g/ml` 数据。
