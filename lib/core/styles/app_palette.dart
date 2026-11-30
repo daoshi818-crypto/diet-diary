@@ -14,6 +14,7 @@ class AppPalette {
   final Brightness brightness;
   final Color canvas; // scaffold background
   final Color surface; // cards / sheets
+  final Color surfaceSubtle; // subtle secondary fills, grouped panels, rail bg
   final Color surfaceMuted; // secondary fills, track backgrounds
   final Color border; // hairline outline
   final Color shadow; // soft shadow colour
@@ -22,6 +23,7 @@ class AppPalette {
   final Color carbsColor;
   final Color fatColor;
   final Color proteinColor;
+  final Color waterColor; // dedicated hydration colour, distinct from protein
   final Color textStrong;
   final Color textMuted;
 
@@ -29,6 +31,7 @@ class AppPalette {
     required this.brightness,
     required this.canvas,
     required this.surface,
+    required this.surfaceSubtle,
     required this.surfaceMuted,
     required this.border,
     required this.shadow,
@@ -37,6 +40,7 @@ class AppPalette {
     required this.carbsColor,
     required this.fatColor,
     required this.proteinColor,
+    required this.waterColor,
     required this.textStrong,
     required this.textMuted,
   });
@@ -44,11 +48,33 @@ class AppPalette {
   Color get carbs => carbsColor;
   Color get fat => fatColor;
   Color get protein => proteinColor;
+  Color get water => waterColor;
+
+  /// Soft translucent fill tinted slightly by [accent] for frosted glass.
+  Color glassFill({double opacity = 0.78}) {
+    final tintStrength = brightness == Brightness.light ? 0.04 : 0.06;
+    return Color.lerp(
+      surface,
+      accent,
+      tintStrength,
+    )!.withValues(alpha: opacity);
+  }
+
+  /// Hairline outer border colour for frosted glass surfaces.
+  Color get glassBorder => brightness == Brightness.light
+      ? const Color(0x18403A2E)
+      : const Color(0x22FFFFFF);
+
+  /// 1px inner top-edge highlight colour for frosted glass surfaces.
+  Color get glassTopHighlight => brightness == Brightness.light
+      ? const Color(0xEBFFFFFF)
+      : const Color(0x2EFFFFFF);
 
   static const light = AppPalette(
     brightness: Brightness.light,
     canvas: Color(0xFFF7F4EF),
     surface: Color(0xFFFFFFFF),
+    surfaceSubtle: Color(0xFFF3EFE7),
     surfaceMuted: Color(0xFFEFEAE1),
     border: Color(0xFFE7E1D6),
     shadow: Color(0x14403A2E),
@@ -59,6 +85,7 @@ class AppPalette {
     carbsColor: Color(0xFFB87410),
     fatColor: Color(0xFFD05536),
     proteinColor: Color(0xFF1F8E80),
+    waterColor: Color(0xFF2B8CE6),
     textStrong: Color(0xFF2B2A27),
     // Darkened from #8A857C (~3.5:1) to ~4.6:1 so secondary text passes AA.
     textMuted: Color(0xFF6E685E),
@@ -68,6 +95,7 @@ class AppPalette {
     brightness: Brightness.dark,
     canvas: Color(0xFF1B1A18),
     surface: Color(0xFF252320),
+    surfaceSubtle: Color(0xFF2B2925),
     surfaceMuted: Color(0xFF302D28),
     border: Color(0xFF38352F),
     shadow: Color(0x33000000),
@@ -76,6 +104,7 @@ class AppPalette {
     carbsColor: Color(0xFFF2B45A),
     fatColor: Color(0xFFFF937B),
     proteinColor: Color(0xFF49C9B8),
+    waterColor: Color(0xFF64B5F6),
     textStrong: Color(0xFFECE8E1),
     textMuted: Color(0xFFA39E94),
   );
@@ -90,6 +119,7 @@ class AppPalette {
       brightness: brightness,
       canvas: canvas,
       surface: surface,
+      surfaceSubtle: surfaceSubtle,
       surfaceMuted: surfaceMuted,
       border: border,
       shadow: shadow,
@@ -98,6 +128,7 @@ class AppPalette {
       carbsColor: carbsColor,
       fatColor: fatColor,
       proteinColor: proteinColor,
+      waterColor: waterColor,
       textStrong: textStrong,
       textMuted: textMuted,
     );
@@ -126,32 +157,36 @@ class AppPalette {
   }
 
   ColorScheme get colorScheme => ColorScheme(
-        brightness: brightness,
-        primary: accent,
-        onPrimary: onAccent,
-        primaryContainer: accent,
-        onPrimaryContainer: onAccent,
-        secondary: proteinColor,
-        onSecondary: onAccent,
-        secondaryContainer: surfaceMuted,
-        onSecondaryContainer: textStrong,
-        tertiary: carbsColor,
-        onTertiary: onAccent,
-        tertiaryContainer: surfaceMuted,
-        onTertiaryContainer: textStrong,
-        error: brightness == Brightness.light ? const Color(0xFFC4453A) : const Color(0xFFFFB4AB),
-        onError: brightness == Brightness.light ? Colors.white : const Color(0xFF690005),
-        surface: surface,
-        onSurface: textStrong,
-        surfaceContainerLowest: canvas,
-        surfaceContainerLow: canvas,
-        surfaceContainer: surfaceMuted,
-        surfaceContainerHigh: surfaceMuted,
-        surfaceContainerHighest: surfaceMuted,
-        onSurfaceVariant: textMuted,
-        outline: border,
-        outlineVariant: border,
-        surfaceTint: Colors.transparent,
-        shadow: shadow,
-      );
+    brightness: brightness,
+    primary: accent,
+    onPrimary: onAccent,
+    primaryContainer: accent,
+    onPrimaryContainer: onAccent,
+    secondary: proteinColor,
+    onSecondary: onAccent,
+    secondaryContainer: surfaceMuted,
+    onSecondaryContainer: textStrong,
+    tertiary: carbsColor,
+    onTertiary: onAccent,
+    tertiaryContainer: surfaceMuted,
+    onTertiaryContainer: textStrong,
+    error: brightness == Brightness.light
+        ? const Color(0xFFC4453A)
+        : const Color(0xFFFFB4AB),
+    onError: brightness == Brightness.light
+        ? Colors.white
+        : const Color(0xFF690005),
+    surface: surface,
+    onSurface: textStrong,
+    surfaceContainerLowest: canvas,
+    surfaceContainerLow: surfaceSubtle,
+    surfaceContainer: surfaceSubtle,
+    surfaceContainerHigh: surfaceMuted,
+    surfaceContainerHighest: surfaceMuted,
+    onSurfaceVariant: textMuted,
+    outline: border,
+    outlineVariant: border,
+    surfaceTint: Colors.transparent,
+    shadow: shadow,
+  );
 }

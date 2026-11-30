@@ -3,13 +3,29 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 
+/// Tabular numerals for numeric counters, macros, weights, and calories so
+/// live updates and stacked lists keep aligned digits.
+const List<FontFeature> kTabularFigures = [FontFeature.tabularFigures()];
+
 /// Friendly, highly readable type. Nunito carries everything — rounded enough to
 /// feel warm, calm enough to stay legible in dense lists. Heavy weights give the
 /// hero numbers presence without needing a separate display face.
 TextTheme appTextTheme(AppPalette p) {
   const f = 'Nunito';
-  TextStyle s(double size, FontWeight w, {double spacing = 0, Color? color}) =>
-      TextStyle(fontFamily: f, fontSize: size, fontWeight: w, letterSpacing: spacing, color: color ?? p.textStrong);
+  TextStyle s(
+    double size,
+    FontWeight w, {
+    double spacing = 0,
+    Color? color,
+    double? height,
+  }) => TextStyle(
+    fontFamily: f,
+    fontSize: size,
+    fontWeight: w,
+    letterSpacing: spacing,
+    color: color ?? p.textStrong,
+    height: height,
+  );
   return TextTheme(
     displayLarge: s(57, FontWeight.w800, spacing: -1),
     displayMedium: s(45, FontWeight.w800, spacing: -0.5),
@@ -20,9 +36,9 @@ TextTheme appTextTheme(AppPalette p) {
     titleLarge: s(21, FontWeight.w700),
     titleMedium: s(16, FontWeight.w700),
     titleSmall: s(14, FontWeight.w600),
-    bodyLarge: s(16, FontWeight.w500),
-    bodyMedium: s(14, FontWeight.w500),
-    bodySmall: s(12.5, FontWeight.w500, color: p.textMuted),
+    bodyLarge: s(16, FontWeight.w500, height: 1.32),
+    bodyMedium: s(14, FontWeight.w500, height: 1.32),
+    bodySmall: s(12.5, FontWeight.w500, color: p.textMuted, height: 1.32),
     labelLarge: s(15, FontWeight.w700),
     labelMedium: s(13, FontWeight.w700),
     labelSmall: s(11.5, FontWeight.w700, color: p.textMuted),
@@ -76,7 +92,9 @@ ThemeData buildAppTheme(AppPalette p) {
       focusElevation: 0,
       hoverElevation: 0,
       highlightElevation: 0,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(22))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(22)),
+      ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -98,9 +116,18 @@ ThemeData buildAppTheme(AppPalette p) {
     inputDecorationTheme: InputDecorationThemeData(
       filled: true,
       fillColor: p.surfaceMuted,
-      contentPadding: const EdgeInsets.symmetric(horizontal: Dimens.spacing16, vertical: Dimens.spacing12),
-      border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM, borderSide: BorderSide.none),
-      enabledBorder: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM, borderSide: BorderSide.none),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: Dimens.spacing16,
+        vertical: Dimens.spacing12,
+      ),
+      border: const OutlineInputBorder(
+        borderRadius: Dimens.borderRadiusM,
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: const OutlineInputBorder(
+        borderRadius: Dimens.borderRadiusM,
+        borderSide: BorderSide.none,
+      ),
       focusedBorder: OutlineInputBorder(
         borderRadius: Dimens.borderRadiusM,
         borderSide: BorderSide(color: p.accent, width: 2),
@@ -121,12 +148,16 @@ ThemeData buildAppTheme(AppPalette p) {
     // was about 1.2:1.
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected) || states.contains(WidgetState.disabled)
+        (states) =>
+            states.contains(WidgetState.selected) ||
+                states.contains(WidgetState.disabled)
             ? null
             : p.textMuted,
       ),
       trackOutlineColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected) || states.contains(WidgetState.disabled)
+        (states) =>
+            states.contains(WidgetState.selected) ||
+                states.contains(WidgetState.disabled)
             ? null
             : p.textMuted,
       ),
@@ -137,22 +168,29 @@ ThemeData buildAppTheme(AppPalette p) {
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? scheme.primary : null,
+          (states) =>
+              states.contains(WidgetState.selected) ? scheme.primary : null,
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? scheme.onPrimary : null,
+          (states) =>
+              states.contains(WidgetState.selected) ? scheme.onPrimary : null,
         ),
         iconColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? scheme.onPrimary : null,
+          (states) =>
+              states.contains(WidgetState.selected) ? scheme.onPrimary : null,
         ),
       ),
     ),
-    listTileTheme: const ListTileThemeData(shape: RoundedRectangleBorder(borderRadius: Dimens.borderRadiusM)),
+    listTileTheme: const ListTileThemeData(
+      shape: RoundedRectangleBorder(borderRadius: Dimens.borderRadiusM),
+    ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: p.surface,
       surfaceTintColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Dimens.radiusXL)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(Dimens.radiusXL),
+        ),
       ),
     ),
     pageTransitionsTheme: const PageTransitionsTheme(

@@ -2,9 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 
+/// Visual hierarchy variants for [AppCard].
+enum AppCardVariant {
+  /// Hero cards: hairline border + subtle soft shadow.
+  elevated,
+
+  /// List and grouped cards: 1px hairline border with no shadow.
+  outlined,
+
+  /// Subtle filled sub-blocks: `surfaceSubtle` background, no border or shadow.
+  filled,
+}
+
 /// The one card surface of the friendly-flat design: a rounded tile with a
-/// hairline border and a single soft, low shadow. Quiet depth — enough to lift
-/// content off the warm canvas without the heaviness of clay or stacked elevation.
+/// hairline border and optional soft shadow depending on [variant]. Quiet depth
+/// — enough to lift content off the warm canvas without the heaviness of clay
+/// or stacked elevation.
 ///
 /// Pass [color] for a tinted tile (e.g. a macro card); the border and shadow
 /// adapt to the active light/dark palette.
@@ -17,6 +30,7 @@ class AppCard extends StatelessWidget {
   final double? height;
   final VoidCallback? onTap;
   final bool bordered;
+  final AppCardVariant variant;
 
   const AppCard({
     super.key,
@@ -28,6 +42,7 @@ class AppCard extends StatelessWidget {
     this.height,
     this.onTap,
     this.bordered = true,
+    this.variant = AppCardVariant.elevated,
   });
 
   @override
@@ -35,16 +50,35 @@ class AppCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final radius = BorderRadius.circular(borderRadius);
+    final (resolvedColor, resolvedBorder, resolvedShadow) = switch (variant) {
+      AppCardVariant.elevated => (
+        color ?? palette.surface,
+        bordered
+            ? Border.all(color: palette.border, width: Dimens.hairline)
+            : null,
+        [
+          BoxShadow(
+            color: palette.shadow,
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      AppCardVariant.outlined => (
+        color ?? palette.surface,
+        Border.all(color: palette.border, width: Dimens.hairline),
+        null,
+      ),
+      AppCardVariant.filled => (color ?? palette.surfaceSubtle, null, null),
+    };
     final tile = Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: color ?? palette.surface,
+        color: resolvedColor,
         borderRadius: radius,
-        border: bordered ? Border.all(color: palette.border, width: Dimens.hairline) : null,
-        boxShadow: [
-          BoxShadow(color: palette.shadow, blurRadius: 18, offset: const Offset(0, 6)),
-        ],
+        border: resolvedBorder,
+        boxShadow: resolvedShadow,
       ),
       // A transparent Material directly below the colored decoration so any
       // descendant ListTile/InkWell paints on this ancestor rather than
@@ -65,10 +99,7 @@ class AppCard extends StatelessWidget {
               color: Colors.transparent,
               borderRadius: radius,
               clipBehavior: Clip.antiAlias,
-              child: Padding(
-                padding: padding ?? EdgeInsets.zero,
-                child: child,
-              ),
+              child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
             ),
     );
     if (onTap == null) return tile;
