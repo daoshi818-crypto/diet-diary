@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
@@ -51,15 +52,24 @@ class MealItemCard extends StatelessWidget {
     final palette = Theme.of(context).brightness == Brightness.dark
         ? AppPalette.dark
         : AppPalette.light;
+    final accent = Theme.of(context).colorScheme.primary;
+    final textTheme = Theme.of(context).textTheme;
     final energy = mealEntity.nutriments.energyKcal100;
     final s = S.of(context);
     final packageQuantity = mealEntity.mealQuantity?.toLenientDoubleOrNull();
+    final hasBrand = mealEntity.brands?.trim().isNotEmpty == true;
+    final showPackage =
+        packageQuantity != null &&
+        !(mealEntity.backendSource?.startsWith('local_') ?? false);
     if (compact) {
+      final basis = foodWeightBasisLabel(s, mealEntity.name);
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
         child: AppCard(
+          variant: AppCardVariant.outlined,
+          borderRadius: Dimens.radiusM,
           onTap: () => _onItemPressed(context),
-          padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
           child: Row(
             children: [
               Expanded(
@@ -70,51 +80,109 @@ class MealItemCard extends StatelessWidget {
                       mealEntity.name ?? '?',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      style: textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
+                        color: palette.textStrong,
                       ),
                     ),
-                    if (mealEntity.brands?.trim().isNotEmpty == true) ...[
+                    if (hasBrand || showPackage) ...[
                       const SizedBox(height: 3),
-                      Text(
-                        mealEntity.brands!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: palette.textMuted,
-                        ),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (hasBrand)
+                            Text(
+                              mealEntity.brands!.trim(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: palette.textMuted,
+                              ),
+                            ),
+                          if (showPackage)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: palette.surfaceSubtle,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: MealValueUnitText(
+                                value: packageQuantity,
+                                meal: mealEntity,
+                                usesImperialUnits: usesImperialUnits,
+                                textStyle: textTheme.labelSmall?.copyWith(
+                                  color: palette.textStrong,
+                                  fontFeatures: kTabularFigures,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                     const SizedBox(height: 6),
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: energy == null
-                                ? '—'
-                                : EnergyDisplay.formatWithUnit(context, energy),
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          energy == null
+                              ? '—'
+                              : EnergyDisplay.formatWithUnit(context, energy),
+                          style: textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: palette.textStrong,
+                            fontFeatures: kTabularFigures,
                           ),
-                          TextSpan(
-                            text:
-                                ' / 100 ${mealEntity.isLiquid ? s.milliliterUnit : s.gramUnit}',
-                          ),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(color: palette.textMuted),
-                    ),
-                    if (foodWeightBasisLabel(s, mealEntity.name)
-                        case final basis?)
-                      Text(
-                        basis,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: palette.textMuted,
                         ),
-                      ),
+                        Text(
+                          '/ 100 ${mealEntity.isLiquid ? s.milliliterUnit : s.gramUnit}',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: palette.textMuted,
+                            fontFeatures: kTabularFigures,
+                          ),
+                        ),
+                        if (basis != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: palette.surfaceSubtle,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              basis,
+                              style: textTheme.labelSmall?.copyWith(
+                                color: palette.textMuted,
+                              ),
+                            ),
+                          ),
+                        if (mealEntity.source == MealSourceEntity.recipe)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: palette.surfaceSubtle,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              s.additionalInfoLabelRecipe,
+                              style: textTheme.labelSmall?.copyWith(
+                                color: palette.textMuted,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -125,9 +193,17 @@ class MealItemCard extends StatelessWidget {
                     minWidth: 48,
                     minHeight: 48,
                   ),
+                  padding: EdgeInsets.zero,
                   tooltip: s.loggingChooseAmount,
-                  color: Theme.of(context).colorScheme.primary,
-                  icon: const Icon(Icons.add_circle_outline_rounded),
+                  icon: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.add_rounded, size: 20, color: accent),
+                  ),
                   onPressed: onQuickAdd ?? () => _onItemPressed(context),
                 ),
               ),
@@ -139,6 +215,7 @@ class MealItemCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: AppCard(
+        variant: AppCardVariant.outlined,
         onTap: () => _onItemPressed(context),
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
         child: Column(
@@ -229,12 +306,14 @@ class MealItemCard extends StatelessWidget {
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: palette.textStrong,
+                          fontFeatures: kTabularFigures,
                         ),
                       ),
                       Text(
                         ' / 100 ${mealEntity.isLiquid ? s.milliliterUnit : s.gramUnit}',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: palette.textMuted,
+                          fontFeatures: kTabularFigures,
                         ),
                       ),
                       if (foodWeightBasisLabel(s, mealEntity.name)

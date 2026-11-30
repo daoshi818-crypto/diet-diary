@@ -91,7 +91,7 @@ class _MealSearchBarState extends State<MealSearchBar> {
                       )
                     : null,
                 filled: true,
-                fillColor: palette.surfaceMuted,
+                fillColor: isDark ? palette.surfaceSubtle : palette.surface,
                 contentPadding: EdgeInsets.symmetric(
                   vertical: widget.compact ? 8 : Dimens.spacing16,
                   horizontal: Dimens.spacing16,
@@ -114,15 +114,14 @@ class _MealSearchBarState extends State<MealSearchBar> {
               FocusManager.instance.primaryFocus?.unfocus(); // Hide Keyboard
               widget.onSearchSubmit(_searchTextController.text);
             },
-            icon: const Icon(Icons.search_rounded, size: 24),
+            icon: Icon(Icons.search_rounded, size: widget.compact ? 22 : 24),
             tooltip: S.of(context).searchLabel,
             style: IconButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.onPrimary,
               backgroundColor: accent,
-              padding: const EdgeInsets.all(Dimens.spacing12),
-              shape: const RoundedRectangleBorder(
-                borderRadius: Dimens.borderRadiusM,
-              ),
+              minimumSize: Size.square(widget.compact ? 44 : 48),
+              padding: EdgeInsets.all(widget.compact ? 10 : Dimens.spacing12),
+              shape: const CircleBorder(),
             ),
           ),
         ),

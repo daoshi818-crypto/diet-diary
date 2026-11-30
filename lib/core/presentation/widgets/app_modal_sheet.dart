@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class AppModalSheet extends StatelessWidget {
@@ -43,11 +44,11 @@ class AppModalSheet extends StatelessWidget {
                 children: [
                   Flexible(
                     fit: FlexFit.loose,
-                    child: Material(
+                    child: GlassSurface(
                       key: panelKey,
-                      color: colors.surface,
-                      borderRadius: BorderRadius.circular(24),
-                      clipBehavior: Clip.antiAlias,
+                      intensity: GlassIntensity.sheet,
+                      borderRadius: BorderRadius.circular(26),
+                      padding: EdgeInsets.zero,
                       child: scrollable
                           ? Scrollbar(
                               controller: controller,
@@ -67,15 +68,19 @@ class AppModalSheet extends StatelessWidget {
                   Center(
                     child: Semantics(
                       identifier: closeIdentifier ?? '$identifier-close',
-                      child: IconButton.filledTonal(
-                        tooltip: S.of(context).dialogCloseLabel,
-                        style: IconButton.styleFrom(
-                          fixedSize: const Size.square(48),
-                          backgroundColor: colors.surface,
-                          foregroundColor: colors.onSurface,
+                      child: GlassSurface(
+                        intensity: GlassIntensity.regular,
+                        borderRadius: BorderRadius.circular(24),
+                        child: IconButton(
+                          tooltip: S.of(context).dialogCloseLabel,
+                          style: IconButton.styleFrom(
+                            fixedSize: const Size.square(48),
+                            foregroundColor: colors.onSurface,
+                          ),
+                          onPressed:
+                              onClose ?? () => Navigator.of(context).pop(),
+                          icon: const Icon(Icons.close_rounded),
                         ),
-                        onPressed: onClose ?? () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.close_rounded),
                       ),
                     ),
                   ),

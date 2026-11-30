@@ -1,6 +1,7 @@
 import 'package:opennutritracker/core/presentation/widgets/meal_type_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
@@ -487,6 +488,9 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
             child: TextFormField(
               controller: widget.quantityTextController,
               focusNode: _quantityFocusNode,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyLarge?.copyWith(fontFeatures: kTabularFigures),
               onTap: _selectAllQuantityText,
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => _quantityFocusNode.unfocus(),

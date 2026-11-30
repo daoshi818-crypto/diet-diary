@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -17,21 +17,14 @@ class FloatingCardPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final palette = theme.brightness == Brightness.dark
-        ? AppPalette.dark
-        : AppPalette.light;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Flexible(
-          child: Material(
-            color: palette.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: Dimens.borderRadiusXL,
-              side: BorderSide(color: palette.border),
-            ),
-            clipBehavior: Clip.antiAlias,
+          child: GlassSurface(
+            intensity: GlassIntensity.sheet,
+            borderRadius: Dimens.borderRadiusXL,
             child: child,
           ),
         ),
@@ -39,16 +32,19 @@ class FloatingCardPanel extends StatelessWidget {
         Center(
           child: Semantics(
             identifier: closeIdentifier,
-            child: IconButton.filledTonal(
-              onPressed: () => Navigator.of(context).pop(),
-              tooltip: S.of(context).dialogCloseLabel,
-              style: IconButton.styleFrom(
-                fixedSize: const Size.square(56),
-                shape: const CircleBorder(),
-                backgroundColor: theme.colorScheme.surfaceContainerHigh,
-                foregroundColor: theme.colorScheme.onSurface,
+            child: GlassSurface(
+              intensity: GlassIntensity.regular,
+              borderRadius: BorderRadius.circular(28),
+              child: IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                tooltip: S.of(context).dialogCloseLabel,
+                style: IconButton.styleFrom(
+                  fixedSize: const Size.square(56),
+                  shape: const CircleBorder(),
+                  foregroundColor: theme.colorScheme.onSurface,
+                ),
+                icon: const Icon(Icons.close_rounded, size: 26),
               ),
-              icon: const Icon(Icons.close_rounded, size: 26),
             ),
           ),
         ),

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
+import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
@@ -218,6 +221,9 @@ class _FoodQuantityDialogState extends State<FoodQuantityDialog> {
                 identifier: 'food-nutrient-$i',
                 child: TextFormField(
                   controller: _nutrition[i],
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    fontFeatures: kTabularFigures,
+                  ),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
@@ -291,6 +297,7 @@ class _FoodQuantityDialogState extends State<FoodQuantityDialog> {
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
               color: Theme.of(context).colorScheme.primary,
               fontWeight: FontWeight.w800,
+              fontFeatures: kTabularFigures,
             ),
           ),
           const SizedBox(height: 16),
@@ -300,6 +307,10 @@ class _FoodQuantityDialogState extends State<FoodQuantityDialog> {
         ],
       ),
     );
+    final theme = Theme.of(context);
+    final palette = theme.brightness == Brightness.dark
+        ? AppPalette.dark
+        : AppPalette.light;
     final sheet = Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
@@ -309,12 +320,11 @@ class _FoodQuantityDialogState extends State<FoodQuantityDialog> {
           heightFactor: 1,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
-            child: Material(
-              color: Theme.of(context).colorScheme.surface,
+            child: GlassSurface(
+              intensity: GlassIntensity.sheet,
               borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(24),
+                top: Radius.circular(26),
               ),
-              clipBehavior: Clip.antiAlias,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -325,7 +335,7 @@ class _FoodQuantityDialogState extends State<FoodQuantityDialog> {
                         Expanded(
                           child: Text(
                             widget.meal.name ?? '?',
-                            style: Theme.of(context).textTheme.titleLarge,
+                            style: theme.textTheme.titleLarge,
                           ),
                         ),
                         Semantics(
@@ -344,7 +354,16 @@ class _FoodQuantityDialogState extends State<FoodQuantityDialog> {
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-                      child: content,
+                      child: Theme(
+                        data: theme.copyWith(
+                          inputDecorationTheme: theme.inputDecorationTheme
+                              .copyWith(
+                                filled: true,
+                                fillColor: palette.surface,
+                              ),
+                        ),
+                        child: content,
+                      ),
                     ),
                   ),
                 ],

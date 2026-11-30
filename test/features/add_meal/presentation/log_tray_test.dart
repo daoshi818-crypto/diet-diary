@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.d
 
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/presentation/widgets/food_quantity_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
@@ -514,6 +515,7 @@ void main() {
   testWidgets(
     'fixed category rail survives search resize and cloud category updates',
     (tester) async {
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       Map<String, dynamic> snapshot(String label) => {
         'schema_version': 1,
         'categories': [
@@ -615,10 +617,9 @@ void main() {
           tester.view.viewPadding = FakeViewPadding(bottom: inset);
           await tester.pumpAndSettle();
           final footer = find
-              .ancestor(of: review, matching: find.byType(Material))
+              .ancestor(of: review, matching: find.byType(GlassSurface))
               .first;
-          expect(tester.getBottomRight(footer).dy, 915);
-          expect(tester.widget<Material>(footer).color, palette.surface);
+          expect(tester.getBottomRight(footer).dy, 915 - inset - 8);
           expect(
             tester.getBottomRight(review).dy,
             lessThanOrEqualTo(915 - inset),
@@ -775,16 +776,27 @@ void main() {
       await _captureBatchUi(tester, 'tray-edit');
       await tester.tap(find.bySemanticsIdentifier('food-add-custom-portion'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.bySemanticsIdentifier('food-custom-portion-name'), '我的一份');
-      await tester.enterText(find.bySemanticsIdentifier('food-custom-portion-size'), '120');
+      await tester.enterText(
+        find.bySemanticsIdentifier('food-custom-portion-name'),
+        '我的一份',
+      );
+      await tester.enterText(
+        find.bySemanticsIdentifier('food-custom-portion-size'),
+        '120',
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.widgetWithText(FilledButton, '保存'),
-      ));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(FilledButton, '保存'),
+        ),
+      );
       await tester.pumpAndSettle();
       await _captureBatchUi(tester, 'custom-portion-delete');
-      expect(find.bySemanticsIdentifier('food-delete-custom-portion'), findsOneWidget);
+      expect(
+        find.bySemanticsIdentifier('food-delete-custom-portion'),
+        findsOneWidget,
+      );
       await tester.tap(find.bySemanticsIdentifier('food-quantity-close'));
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsIdentifier('food-tray-collapse'));
@@ -1944,6 +1956,67 @@ void main() {
           find.widgetWithText(FilledButton, l10nEn.loggingConfirmAmount),
         );
         expect(confirm.onPressed, isNull);
+        expect(_logButton(), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'category rail stays visible on Recent tab and + opens FoodQuantityDialog',
+      (tester) async {
+        final recentOat = _meal('即食燕麦片', kcal100: 368);
+        await _register([recentOat]);
+        final catalog = ChineseFoodDataSource(
+          read: () async => jsonEncode({
+            'schema_version': 1,
+            'categories': [
+              {'id': 'grains', 'label': '主食'},
+            ],
+            'foods': [
+              {
+                'id': 'cn-test-oat',
+                'name': '即食燕麦片',
+                'brand': '',
+                'unit': 'g',
+                'category': '',
+                'category_id': 'grains',
+                'aliases': [],
+                'nutrients': {'energy_kcal': 368},
+                'portions': [],
+                'sources': [
+                  {'source': 'cn_fct', 'id': 'test-oat'},
+                ],
+              },
+            ],
+          }),
+        );
+        await tester.runAsync(catalog.count);
+        getIt.registerSingleton(catalog);
+
+        await _openAddMeal(
+          tester,
+          [],
+          library: true,
+          palette: AppPalette.light,
+        );
+        await tester.tap(find.text(l10nEn.recentlyAddedLabel));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.bySemanticsIdentifier('food-category-rail').hitTestable(),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('add-meal-recent-list'),
+          findsOneWidget,
+        );
+
+        await tester.tap(_plusOn('即食燕麦片'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(FoodQuantityDialog), findsOneWidget);
         expect(_logButton(), findsNothing);
       },
     );

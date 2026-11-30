@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/features/add_meal/data/data_sources/chinese_food_data_source.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -8,11 +9,14 @@ class FoodCategoryRail extends StatelessWidget {
   final List<FoodCategory> categories;
   final String? selected;
   final ValueChanged<String?> onSelected;
+  final double bottomPadding;
+
   const FoodCategoryRail({
     super.key,
     required this.categories,
     required this.selected,
     required this.onSelected,
+    this.bottomPadding = 8,
   });
 
   @override
@@ -26,48 +30,56 @@ class FoodCategoryRail extends StatelessWidget {
       ...categories,
     ];
     return SizedBox(
-      width: 76,
-      child: ColoredBox(
-        color: palette.surfaceMuted,
+      width: 70,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: palette.surfaceSubtle,
+          border: BorderDirectional(
+            end: BorderSide(color: palette.border, width: Dimens.hairline),
+          ),
+        ),
         child: Semantics(
           identifier: 'food-category-rail',
           child: ListView.builder(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: EdgeInsets.fromLTRB(0, 8, 0, bottomPadding),
             itemCount: entries.length,
             itemBuilder: (context, index) {
               final category = entries[index];
               final active = (selected ?? '') == category.id;
               return Semantics(
                 selected: active,
-                child: Material(
-                  color: active ? palette.canvas : Colors.transparent,
-                  child: InkWell(
-                    onTap: () =>
-                        onSelected(category.id.isEmpty ? null : category.id),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        border: BorderDirectional(
-                          start: BorderSide(
-                            color: active ? accent : Colors.transparent,
-                            width: 3,
-                          ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  child: Material(
+                    color: active
+                        ? accent.withValues(alpha: 0.13)
+                        : Colors.transparent,
+                    borderRadius: Dimens.borderRadiusS,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () =>
+                          onSelected(category.id.isEmpty ? null : category.id),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 44),
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 10,
                         ),
-                      ),
-                      child: Text(
-                        category.label,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              color: active ? accent : palette.textMuted,
-                              fontWeight: active
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                            ),
+                        child: Text(
+                          category.label,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(
+                                color: active ? accent : palette.textMuted,
+                                fontWeight: active
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                        ),
                       ),
                     ),
                   ),
@@ -87,6 +99,8 @@ class CatalogFoodResults extends StatefulWidget {
   final String? categoryId;
   final Widget Function(MealEntity) itemBuilder;
   final List<MealEntity> personalMeals;
+  final double bottomPadding;
+
   const CatalogFoodResults({
     super.key,
     required this.catalog,
@@ -94,6 +108,7 @@ class CatalogFoodResults extends StatefulWidget {
     required this.categoryId,
     required this.itemBuilder,
     this.personalMeals = const [],
+    this.bottomPadding = 12,
   });
 
   @override
@@ -223,7 +238,7 @@ class _CatalogFoodResultsState extends State<CatalogFoodResults> {
       child: ListView.builder(
         controller: _scroll,
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(10, 0, 12, 12),
+        padding: EdgeInsets.fromLTRB(6, 0, 6, widget.bottomPadding),
         itemCount: visible.length + (_foods.length < _total ? 1 : 0),
         itemBuilder: (context, index) {
           if (index < visible.length) return widget.itemBuilder(visible[index]);

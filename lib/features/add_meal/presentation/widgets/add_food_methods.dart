@@ -126,8 +126,9 @@ class AddFoodMethodTiles extends StatelessWidget {
                 singleRow: true,
                 icon: tiles[i].$2,
                 label: tiles[i].$3,
-                background: palette.surfaceMuted,
+                background: palette.surfaceSubtle,
                 foreground: palette.textStrong,
+                iconColor: Theme.of(context).colorScheme.primary,
                 border: palette.border,
                 onPressed: tiles[i].$4,
               ),
@@ -144,6 +145,7 @@ class _MethodTile extends StatelessWidget {
   final String label;
   final Color background;
   final Color foreground;
+  final Color? iconColor;
   final Color? border;
   final bool compact;
   final bool singleRow;
@@ -155,59 +157,63 @@ class _MethodTile extends StatelessWidget {
     required this.background,
     required this.foreground,
     required this.onPressed,
+    this.iconColor,
     this.border,
     this.compact = false,
     this.singleRow = false,
   });
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: label,
-    child: Material(
-      color: background,
-      shape: RoundedRectangleBorder(
-        borderRadius: Dimens.borderRadiusS,
-        side: BorderSide(color: border ?? Colors.transparent),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onPressed,
-        child: singleRow
-            ? SizedBox(
-                height: 46,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(icon, size: 17, color: foreground),
-                      const SizedBox(height: 2),
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: _label(context),
+  Widget build(BuildContext context) {
+    final resolvedIconColor = iconColor ?? foreground;
+    return Tooltip(
+      message: label,
+      child: Material(
+        color: background,
+        shape: RoundedRectangleBorder(
+          borderRadius: Dimens.borderRadiusS,
+          side: BorderSide(color: border ?? Colors.transparent),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: singleRow
+              ? SizedBox(
+                  height: 46,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(icon, size: 17, color: resolvedIconColor),
+                        const SizedBox(height: 2),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: _label(context),
+                          ),
                         ),
-                      ),
+                      ],
+                    ),
+                  ),
+                )
+              : Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: compact ? 6 : 8,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: 20, color: resolvedIconColor),
+                      const SizedBox(height: 3),
+                      _label(context),
                     ],
                   ),
                 ),
-              )
-            : Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: compact ? 6 : 8,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 20, color: foreground),
-                    const SizedBox(height: 3),
-                    _label(context),
-                  ],
-                ),
-              ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _label(BuildContext context) => Text(
     label,

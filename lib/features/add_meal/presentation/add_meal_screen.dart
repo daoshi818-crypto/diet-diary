@@ -7,10 +7,12 @@ import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dar
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/presentation/widgets/food_quantity_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
@@ -231,6 +233,18 @@ class _AddMealScreenState extends State<AddMealScreen> {
   }
 
   Widget _buildScaffold(BuildContext context, AppPalette palette) {
+    final showTray = _catalog != null || !_logTray.isEmpty;
+    final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomInset = viewInsetsBottom > 0
+        ? 0.0
+        : MediaQuery.paddingOf(context).bottom;
+    final compactViewport =
+        MediaQuery.sizeOf(context).height < 500 ||
+        MediaQuery.sizeOf(context).height /
+                MediaQuery.textScalerOf(context).scale(1) <
+            300;
+    final trayClearance =
+        (!compactViewport && showTray ? 96.0 : 16.0) + bottomInset;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         systemNavigationBarColor: Colors.transparent,
@@ -241,6 +255,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
             : Brightness.dark,
       ),
       child: Scaffold(
+        extendBody: !compactViewport,
         resizeToAvoidBottomInset: true,
         appBar: AppBar(
           leading: _fullTray
@@ -298,18 +313,30 @@ class _AddMealScreenState extends State<AddMealScreen> {
               ),
           ],
         ),
-        bottomNavigationBar: _catalog == null && _logTray.isEmpty
+        bottomNavigationBar: !showTray
             ? null
             : Padding(
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.viewInsetsOf(context).bottom,
+                padding: EdgeInsets.only(bottom: viewInsetsBottom),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      heightFactor: 1,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 840),
+                        child: _buildTrayFooter(),
+                      ),
+                    ),
+                  ),
                 ),
-                child: _buildTrayFooter(),
               ),
         body: _fullTray
-            ? _buildFullTray()
+            ? _buildFullTray(bottomPadding: trayClearance)
             : SafeArea(
                 top: false,
+                bottom: false,
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 840),
@@ -364,6 +391,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
                                     FoodCategoryRail(
                                       categories: _categories,
                                       selected: _categoryId,
+                                      bottomPadding: trayClearance,
                                       onSelected: (id) => setState(() {
                                         _categoryId = id;
                                         _source = _SearchSource.all;
@@ -381,6 +409,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
                                               context,
                                               palette,
                                               query,
+                                              bottomPadding: trayClearance,
                                             ),
                                       ),
                                     ),
@@ -419,152 +448,143 @@ class _AddMealScreenState extends State<AddMealScreen> {
         !_fullTray &&
         !_logTray.isEmpty &&
         MediaQuery.viewInsetsOf(context).bottom == 0;
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (showItems) ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        s.foodTrayReview,
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                    ),
-                    Semantics(
-                      identifier: 'food-tray-collapse',
-                      child: TextButton(
-                        onPressed: () => setState(() => _trayExpanded = false),
-                        child: Text(s.foodTrayCollapse),
-                      ),
-                    ),
-                  ],
-                ),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).height * 0.34,
-                  ),
-                  child: SingleChildScrollView(
-                    key: const ValueKey('food-tray-inline-scroll'),
-                    child: _trayList(showHeader: false),
+    return GlassSurface(
+      intensity: GlassIntensity.regular,
+      borderRadius: Dimens.borderRadiusL,
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showItems) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    s.foodTrayReview,
+                    style: Theme.of(context).textTheme.titleSmall,
                   ),
                 ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Semantics(
-                        identifier: 'food-tray-save-recipe',
-                        child: TextButton.icon(
-                          onPressed: _saveTrayAsRecipe,
-                          icon: const Icon(Icons.menu_book_outlined, size: 18),
-                          label: Text(s.saveAsMealLabel),
-                        ),
-                      ),
-                    ),
-                    if (_logTray.length > 2)
-                      Semantics(
-                        identifier: 'food-tray-view-all',
-                        child: TextButton(
-                          onPressed: () => setState(() => _fullTray = true),
-                          child: Text(s.foodTrayViewAll(_logTray.length)),
-                        ),
-                      ),
-                  ],
+                Semantics(
+                  identifier: 'food-tray-collapse',
+                  child: TextButton(
+                    onPressed: () => setState(() => _trayExpanded = false),
+                    child: Text(s.foodTrayCollapse),
+                  ),
                 ),
-                const Divider(height: 1),
               ],
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      identifier: 'add-meal-review-tray',
-                      child: InkWell(
-                        onTap: _fullTray ? null : _reviewLogTray,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Row(
-                            children: [
-                              Badge(
-                                isLabelVisible: !_logTray.isEmpty,
-                                label: Text(_logTray.length.toString()),
-                                child: const Icon(
-                                  Icons.receipt_long_rounded,
-                                  size: 24,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      s.foodTrayShortTitle,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.labelLarge,
-                                    ),
-                                    Text(
-                                      _logTray.isEmpty
-                                          ? '—'
-                                          : EnergyDisplay.formatSumWithUnit(
-                                              context,
-                                              _logTray.items.map(
-                                                (item) => item.kcal,
-                                              ),
-                                            ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodySmall,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (!_fullTray)
-                                Icon(
-                                  showItems
-                                      ? Icons.expand_more
-                                      : Icons.expand_less,
-                                  size: 18,
-                                ),
-                            ],
+            ),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.34,
+              ),
+              child: SingleChildScrollView(
+                key: const ValueKey('food-tray-inline-scroll'),
+                child: _trayList(showHeader: false),
+              ),
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    identifier: 'food-tray-save-recipe',
+                    child: TextButton.icon(
+                      onPressed: _saveTrayAsRecipe,
+                      icon: const Icon(Icons.menu_book_outlined, size: 18),
+                      label: Text(s.saveAsMealLabel),
+                    ),
+                  ),
+                ),
+                if (_logTray.length > 2)
+                  Semantics(
+                    identifier: 'food-tray-view-all',
+                    child: TextButton(
+                      onPressed: () => setState(() => _fullTray = true),
+                      child: Text(s.foodTrayViewAll(_logTray.length)),
+                    ),
+                  ),
+              ],
+            ),
+            const Divider(height: 1),
+            const SizedBox(height: 8),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  identifier: 'add-meal-review-tray',
+                  child: InkWell(
+                    onTap: _fullTray ? null : _reviewLogTray,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          Badge(
+                            isLabelVisible: !_logTray.isEmpty,
+                            label: Text(_logTray.length.toString()),
+                            child: const Icon(
+                              Icons.receipt_long_rounded,
+                              size: 24,
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  s.foodTrayShortTitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.labelLarge,
+                                ),
+                                Text(
+                                  _logTray.isEmpty
+                                      ? '—'
+                                      : EnergyDisplay.formatSumWithUnit(
+                                          context,
+                                          _logTray.items.map(
+                                            (item) => item.kcal,
+                                          ),
+                                        ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(fontFeatures: kTabularFigures),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (!_fullTray)
+                            Icon(
+                              showItems ? Icons.expand_more : Icons.expand_less,
+                              size: 18,
+                            ),
+                        ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _logTray.isEmpty
-                        ? FilledButton(
-                            onPressed: null,
-                            child: Text(s.foodTrayRecord),
-                          )
-                        : LogTrayLogButton(
-                            tray: _logTray,
-                            compact: true,
-                            onPressed: _logging || _quickAdding.isNotEmpty
-                                ? null
-                                : _logAll,
-                          ),
-                  ),
-                ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _logTray.isEmpty
+                    ? FilledButton(
+                        onPressed: null,
+                        child: Text(s.foodTrayRecord),
+                      )
+                    : LogTrayLogButton(
+                        tray: _logTray,
+                        compact: true,
+                        onPressed: _logging || _quickAdding.isNotEmpty
+                            ? null
+                            : _logAll,
+                      ),
               ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }
@@ -583,10 +603,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
     });
   }
 
-  Widget _buildFullTray() => SafeArea(
+  Widget _buildFullTray({double bottomPadding = 96}) => SafeArea(
     top: false,
+    bottom: false,
     child: SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(16, 16, 16, bottomPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -756,16 +777,34 @@ class _AddMealScreenState extends State<AddMealScreen> {
     AppPalette palette, {
     bool compact = false,
   }) {
-    Widget chip(_SearchSource source, String label) => Padding(
-      padding: const EdgeInsets.only(right: Dimens.spacing8),
-      child: ChoiceChip(
-        visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
-        label: Text(label),
-        selected: _source == source,
-        showCheckmark: false,
-        onSelected: (_) => _selectSource(source),
-      ),
-    );
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = Theme.of(context).colorScheme.onPrimary;
+    Widget chip(_SearchSource source, String label) {
+      final selected = _source == source;
+      return Padding(
+        padding: const EdgeInsets.only(right: Dimens.spacing8),
+        child: ChoiceChip(
+          visualDensity: compact
+              ? VisualDensity.compact
+              : VisualDensity.standard,
+          label: Text(label),
+          selected: selected,
+          showCheckmark: false,
+          selectedColor: accent,
+          backgroundColor: palette.surfaceSubtle,
+          side: BorderSide(
+            color: selected ? accent : palette.border,
+            width: Dimens.hairline,
+          ),
+          labelStyle: TextStyle(
+            color: selected ? onAccent : palette.textStrong,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          ),
+          onSelected: (_) => _selectSource(source),
+        ),
+      );
+    }
+
     return Align(
       alignment: Alignment.centerLeft,
       child: SingleChildScrollView(
@@ -865,7 +904,12 @@ class _AddMealScreenState extends State<AddMealScreen> {
     return rankMealsByRelevance(meals, query);
   }
 
-  Widget _buildResults(BuildContext context, AppPalette palette, String query) {
+  Widget _buildResults(
+    BuildContext context,
+    AppPalette palette,
+    String query, {
+    required double bottomPadding,
+  }) {
     if (_catalog != null && _source == _SearchSource.all) {
       return BlocBuilder<AddMealBloc, AddMealState>(
         bloc: _addMealBloc,
@@ -878,6 +922,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
               query: query,
               categoryId: _categoryId,
               personalMeals: _personalMeals(query),
+              bottomPadding: bottomPadding,
               itemBuilder: (meal) => _mealCard(
                 meal,
                 state is AddMealLoadedState && state.usesImperialUnits,
@@ -889,7 +934,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
     }
     switch (_source) {
       case _SearchSource.custom:
-        return _buildCustomResults(context, query);
+        return _buildCustomResults(
+          context,
+          query,
+          bottomPadding: bottomPadding,
+        );
       case _SearchSource.all:
         // One merged list across product sources; each card already shows its
         // own brand/source, so provenance stays clear.
@@ -1007,6 +1056,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
                               identifier: 'add-meal-all-list',
                               container: true,
                               child: ListView.builder(
+                                padding: EdgeInsets.only(bottom: bottomPadding),
                                 itemCount: merged.length,
                                 itemBuilder: (context, index) =>
                                     _mealCard(merged[index], imperial),
@@ -1054,6 +1104,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
                       identifier: 'add-meal-products-list',
                       container: true,
                       child: ListView.builder(
+                        padding: EdgeInsets.only(bottom: bottomPadding),
                         itemCount:
                             state.products.length +
                             (state.remoteSourceEmpty ? 1 : 0),
@@ -1112,6 +1163,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
                       identifier: 'add-meal-food-list',
                       container: true,
                       child: ListView.builder(
+                        padding: EdgeInsets.only(bottom: bottomPadding),
                         itemCount:
                             state.food.length +
                             (state.remoteSourceEmpty ? 1 : 0),
@@ -1139,7 +1191,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
           ],
         );
       case _SearchSource.favourites:
-        return _buildFavouriteResults(context, query);
+        return _buildFavouriteResults(
+          context,
+          query,
+          bottomPadding: bottomPadding,
+        );
       case _SearchSource.recent:
         return BlocBuilder<RecentMealBloc, RecentMealState>(
           bloc: _recentMealBloc,
@@ -1159,6 +1215,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
                   identifier: 'add-meal-recent-list',
                   container: true,
                   child: ListView.builder(
+                    padding: EdgeInsets.only(bottom: bottomPadding),
                     itemCount: meals.length,
                     itemBuilder: (context, index) {
                       return _mealCard(meals[index], state.usesImperialUnits);
@@ -1198,7 +1255,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
     }
   }
 
-  Widget _buildFavouriteResults(BuildContext context, String query) {
+  Widget _buildFavouriteResults(
+    BuildContext context,
+    String query, {
+    required double bottomPadding,
+  }) {
     return BlocBuilder<FavouriteMealBloc, FavouriteMealState>(
       bloc: _favouriteMealBloc,
       builder: (context, state) {
@@ -1217,6 +1278,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
               identifier: 'add-meal-favourites-list',
               container: true,
               child: ListView.builder(
+                padding: EdgeInsets.only(bottom: bottomPadding),
                 itemCount: meals.length,
                 itemBuilder: (context, index) =>
                     _mealCard(meals[index], state.usesImperialUnits),
@@ -1250,74 +1312,77 @@ class _AddMealScreenState extends State<AddMealScreen> {
     );
   }
 
-  Widget _buildCustomResults(BuildContext context, String query) =>
-      BlocBuilder<AddMealBloc, AddMealState>(
-        bloc: _addMealBloc,
-        builder: (context, state) {
-          if (state is! AddMealLoadedState) return _pendingSpinner;
-          return StreamBuilder<void>(
-            stream: _customFoodChanges,
-            builder: (context, snapshot) {
-              List<MealEntity> meals;
-              try {
-                if (snapshot.hasError) throw snapshot.error!;
-                final terms = query.trim().toLowerCase().split(RegExp(r'\s+'));
-                meals = _customMealDataSource
-                    .getAllCustomMeals()
-                    .map(MealEntity.fromMealDBO)
-                    .where((meal) {
-                      final text = '${meal.name ?? ''} ${meal.brands ?? ''}'
-                          .toLowerCase();
-                      return terms.every(text.contains);
-                    })
-                    .toList();
-                if (query.trim().isNotEmpty) {
-                  meals = rankMealsByRelevance(meals, query);
-                }
-              } catch (error, stackTrace) {
-                _log.warning('Reading custom foods failed', error, stackTrace);
-                return ErrorDialog(
-                  errorText: S.of(context).errorFetchingProductData,
-                  onRefreshPressed: () => setState(() {}),
-                );
-              }
-              if (meals.isEmpty) {
-                return SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      EmptyHint(
-                        icon: Icons.edit_note_rounded,
-                        title: query.trim().isEmpty
-                            ? S.of(context).customMealsEmptyLabel
-                            : S.of(context).noResultsFound,
-                      ),
-                      Semantics(
-                        identifier: 'food-library-create-custom',
-                        child: TextButton.icon(
-                          onPressed: () => _onCustomAddButtonPressed(
-                            state.usesImperialUnits,
-                          ),
-                          icon: const Icon(Icons.add_rounded),
-                          label: Text(S.of(context).noResultsCreateCustomFood),
-                        ),
-                      ),
-                    ],
+  Widget _buildCustomResults(
+    BuildContext context,
+    String query, {
+    required double bottomPadding,
+  }) => BlocBuilder<AddMealBloc, AddMealState>(
+    bloc: _addMealBloc,
+    builder: (context, state) {
+      if (state is! AddMealLoadedState) return _pendingSpinner;
+      return StreamBuilder<void>(
+        stream: _customFoodChanges,
+        builder: (context, snapshot) {
+          List<MealEntity> meals;
+          try {
+            if (snapshot.hasError) throw snapshot.error!;
+            final terms = query.trim().toLowerCase().split(RegExp(r'\s+'));
+            meals = _customMealDataSource
+                .getAllCustomMeals()
+                .map(MealEntity.fromMealDBO)
+                .where((meal) {
+                  final text = '${meal.name ?? ''} ${meal.brands ?? ''}'
+                      .toLowerCase();
+                  return terms.every(text.contains);
+                })
+                .toList();
+            if (query.trim().isNotEmpty) {
+              meals = rankMealsByRelevance(meals, query);
+            }
+          } catch (error, stackTrace) {
+            _log.warning('Reading custom foods failed', error, stackTrace);
+            return ErrorDialog(
+              errorText: S.of(context).errorFetchingProductData,
+              onRefreshPressed: () => setState(() {}),
+            );
+          }
+          if (meals.isEmpty) {
+            return SingleChildScrollView(
+              child: Column(
+                children: [
+                  EmptyHint(
+                    icon: Icons.edit_note_rounded,
+                    title: query.trim().isEmpty
+                        ? S.of(context).customMealsEmptyLabel
+                        : S.of(context).noResultsFound,
                   ),
-                );
-              }
-              return Semantics(
-                identifier: 'add-meal-custom-list',
-                container: true,
-                child: ListView.builder(
-                  itemCount: meals.length,
-                  itemBuilder: (context, index) =>
-                      _mealCard(meals[index], state.usesImperialUnits),
-                ),
-              );
-            },
+                  Semantics(
+                    identifier: 'food-library-create-custom',
+                    child: TextButton.icon(
+                      onPressed: () =>
+                          _onCustomAddButtonPressed(state.usesImperialUnits),
+                      icon: const Icon(Icons.add_rounded),
+                      label: Text(S.of(context).noResultsCreateCustomFood),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+          return Semantics(
+            identifier: 'add-meal-custom-list',
+            container: true,
+            child: ListView.builder(
+              padding: EdgeInsets.only(bottom: bottomPadding),
+              itemCount: meals.length,
+              itemBuilder: (context, index) =>
+                  _mealCard(meals[index], state.usesImperialUnits),
+            ),
           );
         },
       );
+    },
+  );
 
   void _onBarcodeIconPressed() {
     Navigator.of(context).pushNamed(
