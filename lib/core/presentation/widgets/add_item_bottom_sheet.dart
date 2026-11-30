@@ -2,6 +2,7 @@ import 'package:opennutritracker/core/presentation/widgets/app_modal_sheet.dart'
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_activity/presentation/add_activity_screen.dart';
@@ -39,6 +40,8 @@ class _AddItemBottomSheetState extends State<AddItemBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final palette = isDark ? AppPalette.dark : AppPalette.light;
     final s = S.of(context);
     return AppModalSheet(
       identifier: 'logging-hub',
@@ -64,10 +67,18 @@ class _AddItemBottomSheetState extends State<AddItemBottomSheet> {
                 IconData icon,
                 String title,
                 String hint,
-                VoidCallback onTap,
-              ) => SizedBox(
+                VoidCallback onTap, {
+                Color? iconColor,
+              }) => SizedBox(
                 width: width,
-                child: _entry(id, icon, title, hint, onTap),
+                child: _entry(
+                  id,
+                  icon,
+                  title,
+                  hint,
+                  onTap,
+                  iconColor: iconColor,
+                ),
               );
               return Wrap(
                 spacing: 8,
@@ -86,6 +97,7 @@ class _AddItemBottomSheetState extends State<AddItemBottomSheet> {
                     s.loggingRecordWater,
                     s.loggingRecordWaterHint,
                     () => _openWater(context),
+                    iconColor: palette.waterColor,
                   ),
                   tile(
                     'logging-nutrition-label',
@@ -163,21 +175,34 @@ class _AddItemBottomSheetState extends State<AddItemBottomSheet> {
     IconData icon,
     String title,
     String subtitle,
-    VoidCallback onTap,
-  ) {
+    VoidCallback onTap, {
+    Color? iconColor,
+  }) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final palette = isDark ? AppPalette.dark : AppPalette.light;
+    final resolvedIconColor = iconColor ?? theme.colorScheme.primary;
     return Semantics(
       identifier: id,
       hint: subtitle,
       child: AppCard(
-        color: theme.colorScheme.surfaceContainerHigh,
+        variant: AppCardVariant.outlined,
+        color: palette.surface.withValues(alpha: 0.72),
         borderRadius: Dimens.radiusM,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
         onTap: onTap,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: theme.colorScheme.primary, size: 24),
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: resolvedIconColor.withValues(alpha: 0.13),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: resolvedIconColor, size: 20),
+            ),
             const SizedBox(height: 6),
             Text(
               title,

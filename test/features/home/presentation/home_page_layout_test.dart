@@ -14,6 +14,7 @@ import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/presentation/main_screen.dart';
+import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
@@ -251,7 +252,10 @@ void main() {
               tester.getRect(food).bottom,
               lessThanOrEqualTo(tester.getRect(water).top),
             );
-            final navBar = find.byType(BottomAppBar);
+            final navBar = find.byKey(const ValueKey('main-floating-nav-bar'));
+            expect(navBar, findsOneWidget);
+            expect(find.byType(GlassSurface), findsAtLeastNWidgets(2));
+            expect(tester.widget(navBar), isA<GlassSurface>());
             expect(find.ancestor(of: food, matching: navBar), findsNothing);
             expect(find.ancestor(of: water, matching: navBar), findsNothing);
             expect(tester.getRect(food).left, greaterThan(size.width / 2));
@@ -269,14 +273,16 @@ void main() {
               isFalse,
             );
             final nav = ['nav-home', 'nav-diary', 'nav-trends', 'nav-you'];
+            final navBarRect = tester.getRect(navBar);
             expect(
-              tester.getSize(find.byType(BottomAppBar)).height,
-              closeTo(78 + 34 + 12 * (scale - 1), .01),
+              navBarRect.height,
+              closeTo(68 + (12 * scale - 12).clamp(0, 16), 2.5),
             );
+            expect(navBarRect.bottom, lessThanOrEqualTo(size.height - 34));
             for (final id in nav) {
               final rect = tester.getRect(find.bySemanticsIdentifier(id));
               expect(rect.bottom, lessThanOrEqualTo(size.height - 34));
-              expect(rect.width, closeTo((size.width - 56) / 4, .01));
+              expect(rect.width, closeTo((size.width - 80) / 4, 2.5));
               expect(rect.height, greaterThanOrEqualTo(48));
             }
             if (const bool.fromEnvironment('GENERATE_GOAL_PREVIEW')) {

@@ -124,7 +124,9 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     Set<String> daysWithEntries,
   ) {
     return ListView(
-      padding: const EdgeInsets.only(bottom: Dimens.spacing16),
+      padding: EdgeInsets.only(
+        bottom: Dimens.spacing24 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         DiaryTableCalendar(
           trackedDaysMap: trackedDaysMap,

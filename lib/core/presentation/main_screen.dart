@@ -7,7 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/add_item_bottom_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/demo_mode_banner.dart';
+import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/health_rationale_service.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/meal_type_suggester.dart';
@@ -145,7 +147,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
+    final navHeight =
+        68 + (MediaQuery.textScalerOf(context).scale(12) - 12).clamp(0, 16);
     return Scaffold(
+      extendBody: true,
       appBar: _appbarPages[_selectedPageIndex],
       body: Column(
         children: [
@@ -159,19 +164,19 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         ],
       ),
       floatingActionButton: _selectedPageIndex == 0
-          ? _homeQuickActions(context)
+          ? _homeQuickActions(context, palette)
           : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      bottomNavigationBar: BottomAppBar(
-        color: palette.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        height:
-            78 + (MediaQuery.textScalerOf(context).scale(12) - 12).clamp(0, 24),
-        padding: EdgeInsets.zero,
-        child: Row(
-          children: [
-            Expanded(
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: GlassSurface(
+            key: const ValueKey('main-floating-nav-bar'),
+            intensity: GlassIntensity.regular,
+            borderRadius: BorderRadius.circular(28),
+            child: SizedBox(
+              height: navHeight.toDouble(),
               child: Row(
                 children: [
                   _NavItem(
@@ -221,52 +226,85 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _addButton(BuildContext context) => Semantics(
-    identifier: 'fab-add-item',
-    child: SizedBox.square(
-      dimension: 48,
-      child: FloatingActionButton.small(
-        onPressed: () => _onFabPressed(context),
-        tooltip: S.of(context).addLabel,
-        child: const Icon(Icons.add),
+  Widget _addButton(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      identifier: 'fab-add-item',
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            BoxShadow(
+              color: scheme.primary.withValues(alpha: 0.30),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: SizedBox.square(
+          dimension: 48,
+          child: FloatingActionButton.small(
+            onPressed: () => _onFabPressed(context),
+            tooltip: S.of(context).addLabel,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+              side: BorderSide(
+                color: Colors.white.withValues(alpha: 0.22),
+                width: Dimens.hairline,
+              ),
+            ),
+            child: const Icon(Icons.add),
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 
-  Widget _homeQuickActions(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      _quickAction(
-        context,
-        'home-quick-food',
-        S.of(context).quickRecordFood,
-        Icons.restaurant_rounded,
-        _openFood,
+  Widget _homeQuickActions(BuildContext context, AppPalette palette) {
+    final accent = Theme.of(context).colorScheme.primary;
+    return GlassSurface(
+      intensity: GlassIntensity.regular,
+      borderRadius: BorderRadius.circular(24),
+      showTopHighlight: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _quickAction(
+            context,
+            'home-quick-food',
+            S.of(context).quickRecordFood,
+            Icons.restaurant_rounded,
+            accent,
+            _openFood,
+          ),
+          Container(width: 24, height: Dimens.hairline, color: palette.border),
+          _quickAction(
+            context,
+            'home-quick-water',
+            S.of(context).logWaterDialogTitle,
+            Icons.water_drop_rounded,
+            palette.waterColor,
+            _openWater,
+          ),
+        ],
       ),
-      _quickAction(
-        context,
-        'home-quick-water',
-        S.of(context).logWaterDialogTitle,
-        Icons.water_drop_rounded,
-        _openWater,
-      ),
-    ],
-  );
+    );
+  }
 
   Widget _quickAction(
     BuildContext context,
     String id,
     String tooltip,
     IconData icon,
+    Color iconColor,
     VoidCallback onPressed,
   ) {
-    final colors = Theme.of(context).colorScheme;
     return Semantics(
       identifier: id,
       child: SizedBox.square(
@@ -275,23 +313,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           tooltip: tooltip,
           onPressed: onPressed,
           padding: EdgeInsets.zero,
-          icon: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: colors.surface,
-              border: Border.all(color: colors.outline),
-              boxShadow: [
-                BoxShadow(
-                  color: colors.shadow.withValues(alpha: .12),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Icon(icon, size: 20, color: colors.primary),
-          ),
+          icon: Icon(icon, size: 22, color: iconColor),
         ),
       ),
     );
@@ -381,30 +403,46 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selected = index == selectedIndex;
-    final color = selected
-        ? Theme.of(context).colorScheme.primary
-        : palette.textMuted;
+    final accent = Theme.of(context).colorScheme.primary;
+    final color = selected ? accent : palette.textMuted;
     return Expanded(
       child: Semantics(
         identifier: id,
         container: true,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           onTap: () => onTap(index),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(selected ? selectedIcon : icon, color: color, size: 26),
-                const SizedBox(height: 3),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? accent.withValues(alpha: 0.13)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    selected ? selectedIcon : icon,
+                    color: color,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(height: 2),
                 Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelSmall?.copyWith(color: color),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: color,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
                 ),
               ],
             ),

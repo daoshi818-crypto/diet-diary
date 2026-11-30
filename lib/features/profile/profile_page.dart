@@ -46,12 +46,6 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  /// Room below the last row for the centre-docked Add button, which rides
-  /// half of its 56 dp above the bottom bar and so over the end of this list.
-  /// The old 32 dp left the last row 5 dp above the button, close enough that
-  /// a tap meant for it could open the Add sheet instead (#1368).
-  static const double _fabClearance = 56 / 2 + Dimens.spacing32;
-
   late ProfileBloc _profileBloc;
 
   @override
@@ -105,11 +99,11 @@ class _ProfilePageState extends State<ProfilePage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         Dimens.spacing16,
         Dimens.spacing12,
         Dimens.spacing16,
-        _fabClearance,
+        Dimens.spacing24 + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
         const ProfileSwitcherHeader(),
@@ -140,35 +134,46 @@ class _ProfilePageState extends State<ProfilePage> {
               title: S.of(context).activityLabel,
               subtitle: switch (nutritionPlan?.tdeeMethod) {
                 TdeeMethod.mifflinWeeklyActivity => dailyActivityTitle(
-                  S.of(context), nutritionPlan!.activityPlan.dailyActivity),
-                TdeeMethod.mifflinStJeor => '${S.of(context).goalActivityFactor} ×${nutritionPlan!.activityMultiplier}',
+                  S.of(context),
+                  nutritionPlan!.activityPlan.dailyActivity,
+                ),
+                TdeeMethod.mifflinStJeor =>
+                  '${S.of(context).goalActivityFactor} ×${nutritionPlan!.activityMultiplier}',
                 _ => user.pal.getName(context),
               },
-              onTap: () => nutritionPlan?.tdeeMethod == TdeeMethod.mifflinWeeklyActivity ||
-                  nutritionPlan?.tdeeMethod == TdeeMethod.mifflinStJeor
-                ? openNutritionGoals(context) : _showSetPALCategoryDialog(context, user),
+              onTap: () =>
+                  nutritionPlan?.tdeeMethod ==
+                          TdeeMethod.mifflinWeeklyActivity ||
+                      nutritionPlan?.tdeeMethod == TdeeMethod.mifflinStJeor
+                  ? openNutritionGoals(context)
+                  : _showSetPALCategoryDialog(context, user),
             ),
             _ProfileTile(
               identifier: 'profile-goal',
               palette: palette,
               icon: Icons.flag_rounded,
               title: S.of(context).goalLabel,
-              subtitle: nutritionPlan == null ? user.goal.getName(context) :
-                '${nutritionPlan.energyMode == EnergyGoalMode.fixed
-                  ? S.of(context).goalIntakeLabel : S.of(context).goalDeficitInput} '
-                '${nutritionPlan.energyValue.round()} kcal',
+              subtitle: nutritionPlan == null
+                  ? user.goal.getName(context)
+                  : '${nutritionPlan.energyMode == EnergyGoalMode.fixed ? S.of(context).goalIntakeLabel : S.of(context).goalDeficitInput} '
+                        '${nutritionPlan.energyValue.round()} kcal',
               onTap: () => nutritionPlan == null
-                ? _showSetGoalDialog(context, user) : openNutritionGoals(context),
+                  ? _showSetGoalDialog(context, user)
+                  : openNutritionGoals(context),
             ),
-            if (nutritionPlan == null) _ProfileTile(
-              identifier: 'profile-weekly-goal',
-              palette: palette,
-              icon: Icons.trending_down_rounded,
-              title: S.of(context).weeklyWeightGoalLabel,
-              subtitle: _weeklyGoalSubtitle(context, user, bodyWeightUnit),
-              onTap: () =>
-                  _showSetWeeklyWeightGoalDialog(context, user, bodyWeightUnit),
-            ),
+            if (nutritionPlan == null)
+              _ProfileTile(
+                identifier: 'profile-weekly-goal',
+                palette: palette,
+                icon: Icons.trending_down_rounded,
+                title: S.of(context).weeklyWeightGoalLabel,
+                subtitle: _weeklyGoalSubtitle(context, user, bodyWeightUnit),
+                onTap: () => _showSetWeeklyWeightGoalDialog(
+                  context,
+                  user,
+                  bodyWeightUnit,
+                ),
+              ),
           ],
         ),
         const SizedBox(height: Dimens.spacing24),

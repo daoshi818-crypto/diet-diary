@@ -178,7 +178,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return Stack(
       children: [
         ListView(
-          padding: EdgeInsets.only(bottom: widget.bottomPadding),
+          padding: EdgeInsets.only(
+            bottom: widget.bottomPadding + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(
