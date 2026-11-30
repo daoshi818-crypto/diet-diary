@@ -144,7 +144,16 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
               padding: const EdgeInsets.only(right: Dimens.spacing8),
               child: Semantics(
                 identifier: 'diary-jump-today',
-                child: IconButton(
+                child: IconButton.filledTonal(
+                  style: IconButton.styleFrom(
+                    backgroundColor: Theme.of(
+                      context,
+                    ).colorScheme.primary.withValues(alpha: 0.12),
+                    foregroundColor: Theme.of(context).colorScheme.primary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: Dimens.borderRadiusS,
+                    ),
+                  ),
                   icon: const Icon(Icons.today_rounded),
                   tooltip: MaterialLocalizations.of(context).currentDateLabel,
                   onPressed: () =>

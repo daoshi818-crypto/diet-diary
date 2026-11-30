@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -82,6 +83,7 @@ class IntakeCard extends StatelessWidget {
               ? () => onLongPressedItem(context)
               : null,
           child: AppCard(
+            variant: AppCardVariant.outlined,
             borderRadius: Dimens.radiusM,
             padding: const EdgeInsets.all(Dimens.spacing12),
             child: Row(
@@ -109,6 +111,7 @@ class IntakeCard extends StatelessWidget {
                         usesImperialUnits: usesImperialUnits,
                         textStyle: textTheme.bodySmall?.copyWith(
                           color: palette.textMuted,
+                          fontFeatures: kTabularFigures,
                         ),
                       ),
                     ],
@@ -131,6 +134,7 @@ class IntakeCard extends StatelessWidget {
                           style: textTheme.labelMedium?.copyWith(
                             color: palette.textStrong,
                             fontWeight: FontWeight.w700,
+                            fontFeatures: kTabularFigures,
                           ),
                         ),
                       Text(
@@ -141,9 +145,11 @@ class IntakeCard extends StatelessWidget {
                             ? textTheme.labelMedium?.copyWith(
                                 color: palette.textStrong,
                                 fontWeight: FontWeight.w700,
+                                fontFeatures: kTabularFigures,
                               )
                             : textTheme.bodySmall?.copyWith(
                                 color: palette.textMuted,
+                                fontFeatures: kTabularFigures,
                               ),
                       ),
                     ],

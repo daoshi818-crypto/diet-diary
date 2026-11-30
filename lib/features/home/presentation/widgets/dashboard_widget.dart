@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/nutrition_goals_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
@@ -176,6 +177,7 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                                   value: displayValue.round(),
                                   textStyle: textTheme.headlineMedium?.copyWith(
                                     height: 1,
+                                    fontFeatures: kTabularFigures,
                                   ),
                                 ),
                               ),
@@ -228,6 +230,7 @@ class _DashboardWidgetState extends State<DashboardWidget> {
               child: Semantics(
                 identifier: 'home-edit-goals',
                 child: AppCard(
+                  variant: AppCardVariant.outlined,
                   onTap: () => openNutritionGoals(context),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -245,11 +248,15 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                               children: [
                                 Text(
                                   '${S.of(context).goalLabel} ${EnergyDisplay.formatWithUnit(context, widget.totalKcalDaily)}',
-                                  style: textTheme.bodySmall,
+                                  style: textTheme.bodySmall?.copyWith(
+                                    fontFeatures: kTabularFigures,
+                                  ),
                                 ),
                                 Text(
                                   '${S.of(context).burnedLabel} ${EnergyDisplay.formatWithUnit(context, widget.tdeeKcal!)}',
-                                  style: textTheme.bodySmall,
+                                  style: textTheme.bodySmall?.copyWith(
+                                    fontFeatures: kTabularFigures,
+                                  ),
                                 ),
                               ],
                             ),
@@ -261,7 +268,9 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                                   ? S.of(context).homeGoalMaintenance
                                   : '${widget.tdeeKcal! < widget.totalKcalDaily ? S.of(context).homeGoalSurplus : S.of(context).homeGoalDeficit} '
                                         '${EnergyDisplay.formatWithUnit(context, (widget.tdeeKcal! - widget.totalKcalDaily).abs())}',
-                              style: textTheme.labelLarge,
+                              style: textTheme.labelLarge?.copyWith(
+                                fontFeatures: kTabularFigures,
+                              ),
                             ),
                           ],
                         ),
@@ -361,7 +370,7 @@ class _MiniStat extends StatelessWidget {
           value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: textTheme.titleMedium,
+          style: textTheme.titleMedium?.copyWith(fontFeatures: kTabularFigures),
         ),
         Text(
           label,
@@ -402,7 +411,10 @@ class _MacroTile extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final textScaler = MediaQuery.textScalerOf(context);
     final labelStyle = textTheme.labelMedium!.copyWith(height: 1.4);
-    final valueStyle = textTheme.labelSmall!.copyWith(height: 1.4);
+    final valueStyle = textTheme.labelSmall!.copyWith(
+      height: 1.4,
+      fontFeatures: kTabularFigures,
+    );
     final remainingTenths = ((goal - intake) * 10).round();
     final overGoal = remainingTenths < 0;
     final remainingGrams = _grams(remainingTenths.abs() / 10);
@@ -415,11 +427,13 @@ class _MacroTile extends StatelessWidget {
           ? Theme.of(context).colorScheme.error
           : palette.textStrong,
       fontWeight: FontWeight.w700,
+      fontFeatures: kTabularFigures,
     );
     final pct = (goal <= 0) ? 0.0 : (intake / goal).clamp(0.0, 1.0);
     return Semantics(
       identifier: identifier,
       child: AppCard(
+        variant: AppCardVariant.outlined,
         onTap: () => openNutritionGoals(context),
         borderRadius: Dimens.radiusM,
         padding: const EdgeInsets.all(Dimens.spacing12),

@@ -62,6 +62,7 @@ class SectionGroup extends StatelessWidget {
       rows.add(tiles[i]);
     }
     return AppCard(
+      variant: AppCardVariant.outlined,
       padding: const EdgeInsets.symmetric(vertical: Dimens.spacing4),
       child: Column(mainAxisSize: MainAxisSize.min, children: rows),
     );

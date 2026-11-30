@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
@@ -75,6 +76,7 @@ class QuickWeightWidget extends StatelessWidget {
                     style: textTheme.labelLarge?.copyWith(
                       color: palette.textStrong,
                       fontWeight: FontWeight.w700,
+                      fontFeatures: kTabularFigures,
                     ),
                   ),
                 ),

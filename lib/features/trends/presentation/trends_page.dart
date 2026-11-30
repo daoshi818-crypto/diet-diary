@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
@@ -202,6 +203,7 @@ class _StreakCard extends StatelessWidget {
     final delta = priorOnTrack.isNotEmpty ? thisWeek - priorOnTrack.length : 0;
 
     return AppCard(
+      variant: AppCardVariant.outlined,
       padding: const EdgeInsets.all(Dimens.spacing20),
       child: Row(
         children: [
@@ -222,7 +224,12 @@ class _StreakCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${stats.current}', style: text.headlineSmall),
+                Text(
+                  '${stats.current}',
+                  style: text.headlineSmall?.copyWith(
+                    fontFeatures: kTabularFigures,
+                  ),
+                ),
                 Text(
                   S.of(context).trendsDayStreakLabel,
                   style: text.bodyMedium?.copyWith(color: palette.textMuted),
@@ -240,7 +247,10 @@ class _StreakCard extends StatelessWidget {
               ],
               Text(
                 '${S.of(context).trendsBestStreakLabel} ${stats.longest}',
-                style: text.bodySmall?.copyWith(color: palette.textMuted),
+                style: text.bodySmall?.copyWith(
+                  color: palette.textMuted,
+                  fontFeatures: kTabularFigures,
+                ),
               ),
             ],
           ),
@@ -281,9 +291,10 @@ class _WeekDeltaChip extends StatelessWidget {
           const SizedBox(width: 2),
           Text(
             '${delta.abs()}',
-            style: Theme.of(
-              context,
-            ).textTheme.labelMedium?.copyWith(color: color),
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: color,
+              fontFeatures: kTabularFigures,
+            ),
           ),
         ],
       ),
@@ -422,7 +433,7 @@ class _WaterTrendCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final color = palette.proteinColor;
+    final color = palette.waterColor;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final spots = <FlSpot>[];
@@ -470,6 +481,7 @@ class _WaterTrendCard extends StatelessWidget {
                 style: text.bodySmall?.copyWith(
                   color: palette.textMuted,
                   fontWeight: FontWeight.w700,
+                  fontFeatures: kTabularFigures,
                 ),
               ),
             ],
@@ -575,6 +587,7 @@ class _MacrosTrendCard extends StatelessWidget {
       ),
     ];
     return AppCard(
+      variant: AppCardVariant.outlined,
       padding: const EdgeInsets.all(Dimens.spacing20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -599,6 +612,7 @@ class _MacrosTrendCard extends StatelessWidget {
                   style: text.bodySmall?.copyWith(
                     color: palette.textStrong,
                     fontWeight: FontWeight.w700,
+                    fontFeatures: kTabularFigures,
                   ),
                 ),
               ],

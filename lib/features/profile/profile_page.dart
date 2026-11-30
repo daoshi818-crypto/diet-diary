@@ -46,6 +46,8 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
+  static const double _fabClearance = 56 / 2 + Dimens.spacing32;
+
   late ProfileBloc _profileBloc;
 
   @override
@@ -103,7 +105,7 @@ class _ProfilePageState extends State<ProfilePage> {
         Dimens.spacing16,
         Dimens.spacing12,
         Dimens.spacing16,
-        Dimens.spacing24 + MediaQuery.paddingOf(context).bottom,
+        _fabClearance + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
         const ProfileSwitcherHeader(),
