@@ -53,7 +53,8 @@ String? codeAfterEdit(
   final oldCode = oldMealEntity.code;
   if (barcodeOverride == null) return oldCode;
   if (barcodeOverride.isNotEmpty) return barcodeOverride;
-  final hadBarcode = oldMealEntity.source == MealSourceEntity.custom &&
+  final hadBarcode =
+      oldMealEntity.source == MealSourceEntity.custom &&
       oldCode != null &&
       isBarcodeFormatValid(oldCode);
   return hadBarcode ? newId() : oldCode;
@@ -101,10 +102,12 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
       final mode = CustomMealFormMode.fromString(
         await _configRepository.getCustomMealFormMode(),
       );
-      emit(EditMealLoadedState(
-        usesImperialUnits: config.usesImperialFoodUnits,
-        formMode: mode,
-      ));
+      emit(
+        EditMealLoadedState(
+          usesImperialUnits: config.usesImperialFoodUnits,
+          formMode: mode,
+        ),
+      );
     });
   }
 
@@ -147,7 +150,7 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
     }
 
     double? fromTextOrOld(String? text, double? oldValue) =>
-        multiplyIfNotNull(text?.toDoubleOrNull() ?? oldValue);
+        multiplyIfNotNull(text?.toDoubleOrNull()) ?? oldValue;
 
     final newMealNutriments = MealNutrimentsEntity(
       energyKcal100: multiplyIfNotNull(kcalText.toDoubleOrNull()),
@@ -155,15 +158,33 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
       fat100: multiplyIfNotNull(fatText.toDoubleOrNull()),
       proteins100: multiplyIfNotNull(proteinText.toDoubleOrNull()),
       sugars100: fromTextOrOld(sugarsText, oldMealEntity.nutriments.sugars100),
-      saturatedFat100: fromTextOrOld(saturatedFatText, oldMealEntity.nutriments.saturatedFat100),
+      saturatedFat100: fromTextOrOld(
+        saturatedFatText,
+        oldMealEntity.nutriments.saturatedFat100,
+      ),
       fiber100: fromTextOrOld(fiberText, oldMealEntity.nutriments.fiber100),
       sodium100: fromTextOrOld(sodiumText, oldMealEntity.nutriments.sodium100),
-      calcium100: fromTextOrOld(calciumText, oldMealEntity.nutriments.calcium100),
+      calcium100: fromTextOrOld(
+        calciumText,
+        oldMealEntity.nutriments.calcium100,
+      ),
       iron100: fromTextOrOld(ironText, oldMealEntity.nutriments.iron100),
-      potassium100: fromTextOrOld(potassiumText, oldMealEntity.nutriments.potassium100),
-      magnesium100: fromTextOrOld(magnesiumText, oldMealEntity.nutriments.magnesium100),
-      vitaminD100: fromTextOrOld(vitaminDText, oldMealEntity.nutriments.vitaminD100),
-      vitaminB12100: fromTextOrOld(vitaminB12Text, oldMealEntity.nutriments.vitaminB12100),
+      potassium100: fromTextOrOld(
+        potassiumText,
+        oldMealEntity.nutriments.potassium100,
+      ),
+      magnesium100: fromTextOrOld(
+        magnesiumText,
+        oldMealEntity.nutriments.magnesium100,
+      ),
+      vitaminD100: fromTextOrOld(
+        vitaminDText,
+        oldMealEntity.nutriments.vitaminD100,
+      ),
+      vitaminB12100: fromTextOrOld(
+        vitaminB12Text,
+        oldMealEntity.nutriments.vitaminB12100,
+      ),
     );
 
     return MealEntity(
@@ -193,6 +214,12 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
       servingSize: oldMealEntity.servingSize,
       nutriments: newMealNutriments,
       source: oldMealEntity.source,
+      backendSource: oldMealEntity.backendSource,
+      detailed: oldMealEntity.detailed,
+      machineTranslatedName: oldMealEntity.machineTranslatedName,
+      servingSizeIsLocalized: oldMealEntity.servingSizeIsLocalized,
+      portions: oldMealEntity.portions,
+      portionsUnavailable: oldMealEntity.portionsUnavailable,
       // #64 follow-up: a freshly-picked local photo wins over what was
       // on the old entity; a clear flag means the user removed the
       // photo and the slug should be wiped from the saved meal.

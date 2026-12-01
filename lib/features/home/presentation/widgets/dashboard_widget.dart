@@ -99,16 +99,30 @@ class _DashboardWidgetState extends State<DashboardWidget> {
         : Theme.of(context).colorScheme.primary;
     final largeText = MediaQuery.textScalerOf(context).scale(14) > 19;
     final radius = largeText ? 88.0 : 62.0;
+    final s = S.of(context);
+    final tdee = widget.tdeeKcal;
+    final difference = tdee == null ? null : tdee - widget.totalKcalDaily;
+    final goalMode = difference == null
+        ? s.goalEditAction
+        : difference.round() == 0
+        ? s.homeGoalMaintenance
+        : '${difference < 0 ? s.homeGoalSurplus : s.homeGoalDeficit} '
+              '${EnergyDisplay.formatWithUnit(context, difference.abs())}';
     final supplied = _MiniStat(
       icon: Icons.arrow_downward_rounded,
       value: '${displaySupplied.round()}',
-      label: S.of(context).suppliedLabel,
+      label: s.suppliedLabel,
+      detail:
+          '${s.goalLabel} ${EnergyDisplay.formatWithUnit(context, widget.totalKcalDaily)}',
       color: palette.proteinColor,
     );
     final burned = _MiniStat(
       icon: Icons.local_fire_department_rounded,
       value: '${displayBurned.round()}',
-      label: S.of(context).goalExerciseRecord,
+      label: s.goalExerciseRecord,
+      detail: tdee == null
+          ? null
+          : '${s.goalTdeeLabel} ${EnergyDisplay.formatWithUnit(context, tdee)}',
       color: palette.carbsColor,
       trailing: true,
     );
@@ -120,11 +134,47 @@ class _DashboardWidgetState extends State<DashboardWidget> {
         Dimens.spacing16,
         Dimens.spacing4,
       ),
-      child: Column(
-        children: [
-          AppCard(
-            padding: const EdgeInsets.all(Dimens.spacing12),
-            child: LayoutBuilder(
+      child: AppCard(
+        variant: AppCardVariant.elevated,
+        borderRadius: 26,
+        padding: const EdgeInsets.all(Dimens.spacing12),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    s.kcalGoalInfoResultSection,
+                    style: textTheme.labelMedium?.copyWith(
+                      color: palette.textMuted,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Flexible(
+                  child: Semantics(
+                    identifier: 'home-edit-goals',
+                    child: TextButton.icon(
+                      onPressed: () => openNutritionGoals(context),
+                      style: TextButton.styleFrom(
+                        backgroundColor: Theme.of(
+                          context,
+                        ).colorScheme.primary.withValues(alpha: 0.12),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        textStyle: textTheme.labelMedium?.copyWith(
+                          fontFeatures: kTabularFigures,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      icon: const Icon(Icons.tune_rounded, size: 16),
+                      label: Text(goalMode),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: Dimens.spacing8),
+            LayoutBuilder(
               builder: (context, constraints) {
                 final gauge = Semantics(
                   identifier: 'home-kcal-gauge',
@@ -223,112 +273,58 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                 );
               },
             ),
-          ),
-          if (widget.tdeeKcal != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Semantics(
-                identifier: 'home-edit-goals',
-                child: AppCard(
-                  variant: AppCardVariant.outlined,
-                  onTap: () => openNutritionGoals(context),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              spacing: 12,
-                              runSpacing: 4,
-                              children: [
-                                Text(
-                                  '${S.of(context).goalLabel} ${EnergyDisplay.formatWithUnit(context, widget.totalKcalDaily)}',
-                                  style: textTheme.bodySmall?.copyWith(
-                                    fontFeatures: kTabularFigures,
-                                  ),
-                                ),
-                                Text(
-                                  '${S.of(context).burnedLabel} ${EnergyDisplay.formatWithUnit(context, widget.tdeeKcal!)}',
-                                  style: textTheme.bodySmall?.copyWith(
-                                    fontFeatures: kTabularFigures,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              (widget.tdeeKcal! - widget.totalKcalDaily)
-                                          .round() ==
-                                      0
-                                  ? S.of(context).homeGoalMaintenance
-                                  : '${widget.tdeeKcal! < widget.totalKcalDaily ? S.of(context).homeGoalSurplus : S.of(context).homeGoalDeficit} '
-                                        '${EnergyDisplay.formatWithUnit(context, (widget.tdeeKcal! - widget.totalKcalDaily).abs())}',
-                              style: textTheme.labelLarge?.copyWith(
-                                fontFeatures: kTabularFigures,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Icon(Icons.tune_rounded, size: 20),
-                    ],
-                  ),
-                ),
-              ),
+            Divider(
+              height: 24,
+              thickness: Dimens.hairline,
+              color: palette.border,
             ),
-          const SizedBox(height: Dimens.spacing12),
-          Row(
-            children: [
-              Expanded(
-                child: _MacroTile(
-                  identifier: 'home-macro-carbs',
-                  label: S.of(context).carbsLabel,
-                  intake: widget.totalCarbsIntake,
-                  goal: widget.totalCarbsGoal,
-                  color: palette.carbs,
-                  palette: palette,
-                  labelGroup: _macroLabelGroup,
-                  valueGroup: _macroValueGroup,
-                  remainingGroup: _macroRemainingGroup,
+            Row(
+              children: [
+                Expanded(
+                  child: _MacroTile(
+                    identifier: 'home-macro-carbs',
+                    label: S.of(context).carbsLabel,
+                    intake: widget.totalCarbsIntake,
+                    goal: widget.totalCarbsGoal,
+                    color: palette.carbs,
+                    palette: palette,
+                    labelGroup: _macroLabelGroup,
+                    valueGroup: _macroValueGroup,
+                    remainingGroup: _macroRemainingGroup,
+                  ),
                 ),
-              ),
-              const SizedBox(width: Dimens.spacing12),
-              Expanded(
-                child: _MacroTile(
-                  identifier: 'home-macro-fat',
-                  label: S.of(context).fatLabel,
-                  intake: widget.totalFatsIntake,
-                  goal: widget.totalFatsGoal,
-                  color: palette.fat,
-                  palette: palette,
-                  labelGroup: _macroLabelGroup,
-                  valueGroup: _macroValueGroup,
-                  remainingGroup: _macroRemainingGroup,
+                const SizedBox(width: Dimens.spacing12),
+                Expanded(
+                  child: _MacroTile(
+                    identifier: 'home-macro-fat',
+                    label: S.of(context).fatLabel,
+                    intake: widget.totalFatsIntake,
+                    goal: widget.totalFatsGoal,
+                    color: palette.fat,
+                    palette: palette,
+                    labelGroup: _macroLabelGroup,
+                    valueGroup: _macroValueGroup,
+                    remainingGroup: _macroRemainingGroup,
+                  ),
                 ),
-              ),
-              const SizedBox(width: Dimens.spacing12),
-              Expanded(
-                child: _MacroTile(
-                  identifier: 'home-macro-protein',
-                  label: S.of(context).proteinLabel,
-                  intake: widget.totalProteinsIntake,
-                  goal: widget.totalProteinsGoal,
-                  color: palette.protein,
-                  palette: palette,
-                  labelGroup: _macroLabelGroup,
-                  valueGroup: _macroValueGroup,
-                  remainingGroup: _macroRemainingGroup,
+                const SizedBox(width: Dimens.spacing12),
+                Expanded(
+                  child: _MacroTile(
+                    identifier: 'home-macro-protein',
+                    label: S.of(context).proteinLabel,
+                    intake: widget.totalProteinsIntake,
+                    goal: widget.totalProteinsGoal,
+                    color: palette.protein,
+                    palette: palette,
+                    labelGroup: _macroLabelGroup,
+                    valueGroup: _macroValueGroup,
+                    remainingGroup: _macroRemainingGroup,
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -340,6 +336,7 @@ class _MiniStat extends StatelessWidget {
   final String label;
   final Color color;
   final bool trailing;
+  final String? detail;
 
   const _MiniStat({
     required this.icon,
@@ -347,6 +344,7 @@ class _MiniStat extends StatelessWidget {
     required this.label,
     required this.color,
     this.trailing = false,
+    this.detail,
   });
 
   @override
@@ -374,10 +372,19 @@ class _MiniStat extends StatelessWidget {
         ),
         Text(
           label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          textAlign: trailing ? TextAlign.end : TextAlign.start,
           style: textTheme.labelSmall,
         ),
+        if (detail != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            detail!,
+            textAlign: trailing ? TextAlign.end : TextAlign.start,
+            style: textTheme.labelSmall?.copyWith(
+              fontFeatures: kTabularFigures,
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -423,20 +430,16 @@ class _MacroTile extends StatelessWidget {
         : S.of(context).macroRemainingValue(remainingGrams);
     final remainingStyle = textTheme.titleMedium!.copyWith(
       height: 1.4,
-      color: overGoal
-          ? Theme.of(context).colorScheme.error
-          : palette.textStrong,
+      color: overGoal ? Theme.of(context).colorScheme.error : color,
       fontWeight: FontWeight.w700,
       fontFeatures: kTabularFigures,
     );
     final pct = (goal <= 0) ? 0.0 : (intake / goal).clamp(0.0, 1.0);
     return Semantics(
       identifier: identifier,
-      child: AppCard(
-        variant: AppCardVariant.outlined,
+      child: InkWell(
         onTap: () => openNutritionGoals(context),
-        borderRadius: Dimens.radiusM,
-        padding: const EdgeInsets.all(Dimens.spacing12),
+        borderRadius: Dimens.borderRadiusM,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -469,16 +472,6 @@ class _MacroTile extends StatelessWidget {
               ),
             ),
             const SizedBox(height: Dimens.spacing8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: LinearProgressIndicator(
-                value: pct,
-                minHeight: 6,
-                backgroundColor: palette.surfaceMuted,
-                valueColor: AlwaysStoppedAnimation(color),
-              ),
-            ),
-            const SizedBox(height: Dimens.spacing8),
             SizedBox(
               width: double.infinity,
               height:
@@ -494,7 +487,17 @@ class _MacroTile extends StatelessWidget {
                 style: remainingStyle,
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: Dimens.spacing8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: pct,
+                minHeight: 6,
+                backgroundColor: palette.surfaceMuted,
+                valueColor: AlwaysStoppedAnimation(color),
+              ),
+            ),
+            const SizedBox(height: Dimens.spacing8),
             SizedBox(
               width: double.infinity,
               height:

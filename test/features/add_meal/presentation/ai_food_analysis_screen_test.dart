@@ -269,6 +269,42 @@ void main() {
       expect(find.byType(AiFoodAnalysisScreen), findsNothing);
     },
   );
+  testWidgets('only checked foods are included after changing a unit', (
+    tester,
+  ) async {
+    final tray = LogTray();
+    addTearDown(tray.dispose);
+    await _open(tester, tray: tray, initialText: 'meal');
+    await _see(tester, 'ai-food-unit-0');
+    final l10n = S.of(tester.element(_id('ai-food-unit-0')));
+    await tester.tap(
+      find.descendant(
+        of: _id('ai-food-unit-0'),
+        matching: find.text(l10n.foodPortionMode),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _see(tester, 'ai-food-unit-0');
+    await tester.tap(
+      find.descendant(
+        of: _id('ai-food-unit-0'),
+        matching: find.text(l10n.milliliterUnit),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _see(tester, 'ai-food-check-1');
+    await tester.tap(_id('ai-food-check-1'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2 selected'), findsOneWidget);
+    expect(_id('bulk-add-submit'), findsOneWidget);
+    await tester.tap(_id('ai-food-add'));
+    await tester.pumpAndSettle();
+    expect(tray.items.map((item) => (item.unit, item.amount)), [
+      ('ml', 60.0),
+      ('g', 40.0),
+    ]);
+  });
+
   testWidgets(
     'save as a meal passes all ingredients and weights to recipe editor',
     (tester) async {

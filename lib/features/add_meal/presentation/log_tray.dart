@@ -116,6 +116,21 @@ class LogTray extends ChangeNotifier {
 
   double get totalKcal => _items.fold(0, (sum, item) => sum + item.kcal);
 
+  double get totalCarbsGram => _items.fold(
+    0.0,
+    (sum, item) =>
+        sum + item.amount * (item.meal.nutriments.carbohydratesPerUnit ?? 0),
+  );
+  double get totalFatGram => _items.fold(
+    0.0,
+    (sum, item) => sum + item.amount * (item.meal.nutriments.fatPerUnit ?? 0),
+  );
+  double get totalProteinGram => _items.fold(
+    0.0,
+    (sum, item) =>
+        sum + item.amount * (item.meal.nutriments.proteinsPerUnit ?? 0),
+  );
+
   void add(LogTrayItem item) {
     _items.add(_snapshot(item));
     notifyListeners();

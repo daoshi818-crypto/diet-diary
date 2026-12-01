@@ -12,6 +12,12 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/ambient_canvas.dart';
+import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_portion_entity.dart';
+import 'package:opennutritracker/features/meal_detail/util/food_entry_preferences.dart';
+import 'package:opennutritracker/features/edit_meal/presentation/widgets/edit_meal_portions.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image_picker_tile.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -81,15 +87,17 @@ class _EditMealScreenState extends State<EditMealScreen> {
   final _vitaminDTextController = TextEditingController();
   final _vitaminB12TextController = TextEditingController();
 
-  final _units = ['g', 'ml', 'g/ml'];
-  String? selectedUnit;
+  late String selectedUnit;
+  double? _presetBasis = 100;
+  late final Map<TextEditingController, double?> _originalMicros;
+  final _editedMicros = <TextEditingController>{};
+  late final Map<String, EditMealPortion> _originalPortions;
+  late final Map<String, EditMealPortion> _portions;
   bool _isTotal = false;
   // Default on so behaviour matches what existing users are used to — the
   // meal is saved to their custom list unless they actively untick the box.
   // #249 adds the *option* to skip the save; it does not change the default.
   bool _saveForLater = true;
-
-  late List<ButtonSegment<String>> _mealUnitButtonSegment;
 
   // didChangeDependencies is called on every dependency change, including
   // ones triggered by Navigator pops returning from sub-pages (the barcode
@@ -97,8 +105,6 @@ class _EditMealScreenState extends State<EditMealScreen> {
   // re-seeded from _mealEntity.code on every return, wiping a value the
   // user just scanned into the field.
   bool _initialised = false;
-
-  String baseQuantity = "100";
 
   /// Tracks the unit the energy field was last rendered in, so that when
   /// the user flips between kcal and kJ in Settings mid-edit we can
@@ -169,60 +175,39 @@ class _EditMealScreenState extends State<EditMealScreen> {
     _fatTextController.text = _mealEntity.nutriments.fat100.toStringOrEmpty();
     _proteinTextController.text = _mealEntity.nutriments.proteins100
         .toStringOrEmpty();
-    _fiberTextController.text = _mealEntity.nutriments.fiber100
-        .toStringOrEmpty();
-    _saturatedFatTextController.text = _mealEntity.nutriments.saturatedFat100
-        .toStringOrEmpty();
-    _sugarsTextController.text = _mealEntity.nutriments.sugars100
-        .toStringOrEmpty();
-    _sodiumTextController.text = _mealEntity.nutriments.sodium100
-        .toStringOrEmpty();
-    _calciumTextController.text = _mealEntity.nutriments.calcium100
-        .toStringOrEmpty();
-    _ironTextController.text = _mealEntity.nutriments.iron100.toStringOrEmpty();
-    _potassiumTextController.text = _mealEntity.nutriments.potassium100
-        .toStringOrEmpty();
-    _magnesiumTextController.text = _mealEntity.nutriments.magnesium100
-        .toStringOrEmpty();
-    _vitaminDTextController.text = _mealEntity.nutriments.vitaminD100
-        .toStringOrEmpty();
-    _vitaminB12TextController.text = _mealEntity.nutriments.vitaminB12100
-        .toStringOrEmpty();
+    _originalMicros = {
+      _fiberTextController: _mealEntity.nutriments.fiber100,
+      _saturatedFatTextController: _mealEntity.nutriments.saturatedFat100,
+      _sugarsTextController: _mealEntity.nutriments.sugars100,
+      _sodiumTextController: _mealEntity.nutriments.sodium100,
+      _calciumTextController: _mealEntity.nutriments.calcium100,
+      _ironTextController: _mealEntity.nutriments.iron100,
+      _potassiumTextController: _mealEntity.nutriments.potassium100,
+      _magnesiumTextController: _mealEntity.nutriments.magnesium100,
+      _vitaminDTextController: _mealEntity.nutriments.vitaminD100,
+      _vitaminB12TextController: _mealEntity.nutriments.vitaminB12100,
+    };
     _localImagePath = _mealEntity.localImagePath;
-    selectedUnit = _switchButtonUnit(_mealEntity.mealUnit);
-
-    // Convert meal size to imperial units if necessary
-    if (_usesImperialUnits) {
-      _mealQuantityTextController.text = _convertToImperial(
-        _mealQuantityTextController.text,
-        _mealEntity.mealUnit ?? "0",
-      );
-      _servingQuantityTextController.text = _convertToImperial(
-        _servingQuantityTextController.text,
-        _mealEntity.mealUnit ?? "0",
-      );
-    }
-
-    _mealUnitButtonSegment = [
-      ButtonSegment(
-        value: _units[0],
-        label: Text(
-          _usesImperialUnits ? S.of(context).ozUnit : S.of(context).gramUnit,
-        ),
-      ),
-      ButtonSegment(
-        value: _units[1],
-        label: Text(
-          _usesImperialUnits
-              ? S.of(context).flOzUnit
-              : S.of(context).milliliterUnit,
-        ),
-      ),
-      ButtonSegment(
-        value: _units[2],
-        label: Text(S.of(context).gramMilliliterUnit),
-      ),
-    ];
+    selectedUnit = _mealEntity.isLiquid ? 'ml' : 'g';
+    _setPreset(100);
+    _mealQuantityTextController.text = _displayAmount(
+      _mealQuantityTextController.text,
+    );
+    _servingQuantityTextController.text = _displayAmount(
+      _servingQuantityTextController.text,
+    );
+    final prefs = FoodEntryPreferences.current;
+    _originalPortions = {
+      if (prefs != null)
+        for (final entry in prefs.customPortions(_mealEntity).entries)
+          entry.key: (
+            amount: entry.value,
+            unit:
+                prefs.customPortionUnit(_mealEntity, entry.key) ?? selectedUnit,
+          ),
+    };
+    _portions = {..._originalPortions};
+    _refreshMicros();
   }
 
   @override
@@ -237,6 +222,9 @@ class _EditMealScreenState extends State<EditMealScreen> {
     _carbsTextController.dispose();
     _fatTextController.dispose();
     _proteinTextController.dispose();
+    for (final controller in _originalMicros.keys) {
+      controller.dispose();
+    }
     // Do not close _editMealBloc here if provided as a singleton by locator.
     super.dispose();
   }
@@ -247,60 +235,68 @@ class _EditMealScreenState extends State<EditMealScreen> {
     // flips between kcal and kJ in Settings while this screen is open.
     final usesKj = context.watch<EnergyUnitProvider>().usesKilojoules;
     _maybeReinterpretKcalField(usesKj);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final palette = isDark ? AppPalette.dark : AppPalette.light;
-    return SafeArea(
-      child: Scaffold(
-        backgroundColor: palette.canvas,
-        appBar: AppBar(
-          backgroundColor: palette.canvas,
-          surfaceTintColor: Colors.transparent,
-          toolbarHeight: MediaQuery.textScalerOf(context).scale(kToolbarHeight),
-          title: Text(
-            S.of(context).editMealLabel,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(
+    return AmbientCanvas(
+      child: SafeArea(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            flexibleSpace: const GlassSurface(
+              intensity: GlassIntensity.subtle,
+              showShadow: false,
+              borderRadius: BorderRadius.zero,
+              child: SizedBox.expand(),
+            ),
+            surfaceTintColor: Colors.transparent,
+            toolbarHeight: MediaQuery.textScalerOf(
               context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          actions: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Dimens.spacing16,
-                0,
-                Dimens.spacing16,
-                0,
-              ),
-              child: Semantics(
-                identifier: 'edit-meal-save',
-                child: FilledButton(
-                  onPressed: () => _onSavePressed(_usesImperialUnits),
-                  style: FilledButton.styleFrom(
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: Dimens.borderRadiusM,
+            ).scale(kToolbarHeight),
+            title: Text(
+              S.of(context).editMealLabel,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Dimens.spacing16,
+                  0,
+                  Dimens.spacing16,
+                  0,
+                ),
+                child: Semantics(
+                  identifier: 'edit-meal-save',
+                  child: FilledButton(
+                    onPressed: () => _onSavePressed(_usesImperialUnits),
+                    style: FilledButton.styleFrom(
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: Dimens.borderRadiusM,
+                      ),
                     ),
+                    child: Text(S.of(context).buttonSaveLabel),
                   ),
-                  child: Text(S.of(context).buttonSaveLabel),
                 ),
               ),
-            ),
-          ],
-        ),
-        body: BlocBuilder<EditMealBloc, EditMealState>(
-          bloc: _editMealBloc,
-          builder: (BuildContext context, EditMealState state) {
-            if (state is EditMealLoadingState) {
-              return _getLoadingContent();
-            } else if (state is EditMealLoadedState) {
-              if (!_formModeHydrated) {
-                _formMode = state.formMode;
-                _formModeHydrated = true;
+            ],
+          ),
+          body: BlocBuilder<EditMealBloc, EditMealState>(
+            bloc: _editMealBloc,
+            builder: (BuildContext context, EditMealState state) {
+              if (state is EditMealLoadingState) {
+                return _getLoadingContent();
+              } else if (state is EditMealLoadedState) {
+                if (!_formModeHydrated) {
+                  _formMode = state.formMode;
+                  _formModeHydrated = true;
+                }
+                return _getLoadedContent(usesKj);
               }
-              return _getLoadedContent(state.usesImperialUnits, usesKj);
-            }
-            return const SizedBox.shrink();
-          },
+              return const SizedBox.shrink();
+            },
+          ),
         ),
       ),
     );
@@ -341,369 +337,415 @@ class _EditMealScreenState extends State<EditMealScreen> {
     return const Center(child: CircularProgressIndicator());
   }
 
-  Widget _getLoadedContent(bool usesImperialUnits, bool usesKj) {
-    final isSimple = _formMode == CustomMealFormMode.simple;
-    final energyUnitSuffix = usesKj
-        ? S.of(context).kjLabel
-        : S.of(context).kcalLabel;
-    // The mass unit every Advanced field is read in, following the unit
-    // selector (now the first Advanced field) so the labels and the per-100
-    // helper all track the user's choice (#495).
-    final unitSuffix = _massUnitSuffix(context);
-    final String advancedHelper = _isTotal
-        ? S.of(context).mealNutrientsTotalLabel
-        : S
-              .of(context)
-              .mealNutrientsPerQtyLabel(_getDisplayQuantity(), unitSuffix);
-    final String energyHelper = isSimple
-        ? S.of(context).customMealFormSimpleFieldHelper(energyUnitSuffix)
-        : advancedHelper;
-    final String macroHelper = isSimple
-        ? S.of(context).customMealFormSimpleFieldHelper('g')
-        : advancedHelper;
-    // perQtyHelper is the advanced-mode helper, passed to the micronutrient fields.
-    final String? perQtyHelper = isSimple ? null : advancedHelper;
+  Widget _getLoadedContent(bool usesKj) {
+    final s = S.of(context);
+    final simple = _formMode == CustomMealFormMode.simple;
+    final massUnit = _massUnitSuffix(context);
+    final energyUnit = usesKj ? s.kjLabel : s.kcalLabel;
+    final reference = _isTotal
+        ? _mealQuantityTextController.text
+        : _baseQuantityTextController.text;
+    final helper = s.mealNutrientsPerQtyLabel(
+      reference.isEmpty && !_isTotal ? _displayAmount('100') : reference,
+      massUnit,
+    );
+    final core = [
+      (_kcalTextController, s.mealEnergyLabel, energyUnit),
+      (_carbsTextController, s.mealCarbsLabel, s.gramUnit),
+      (_fatTextController, s.mealFatLabel, s.gramUnit),
+      (_proteinTextController, s.mealProteinLabel, s.gramUnit),
+    ];
+    Widget section(List<Widget> children) => AppCard(
+      variant: AppCardVariant.outlined,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: children,
+      ),
+    );
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // Custom meals get the same picker tile recipes use — a single
-        // tappable circle with an overlay camera icon, "Add a photo"
-        // text beneath, and a bottom-sheet for the action choice.
-        // OFF / FDC entries keep the existing remote-image avatar:
-        // they cannot have a user-attached photo, so showing the
-        // picker affordance would be misleading.
-        if (_mealEntity.source == MealSourceEntity.custom)
-          Center(
-            child: UserImagePickerTile(
-              kind: UserImageKind.meal,
-              imagePath: _localImagePath,
-              onPickFromGallery: () => _onPickMealImage(ImageSource.gallery),
-              onTakePhoto: () => _onPickMealImage(ImageSource.camera),
-              onRemove: _onRemoveMealImage,
-            ),
-          )
-        else
-          Center(child: _buildRemoteMealImage()),
-        const SizedBox(height: 24),
-        // Simple / Advanced toggle (#232). The reporter wanted to log a
-        // homemade meal as "name + per-serving macros" without the per-100g
-        // scaffolding; the advanced view keeps the precise path for users
-        // who care about base quantities and serving math.
         if (_mealEntity.source == MealSourceEntity.custom) ...[
-          Text(
-            S.of(context).customMealFormModeLabel,
-            style: Theme.of(context).textTheme.labelMedium,
-          ),
-          const SizedBox(height: 8),
           Semantics(
             identifier: 'edit-meal-mode-toggle',
+            container: true,
             child: SegmentedButton<CustomMealFormMode>(
               segments: [
                 ButtonSegment(
                   value: CustomMealFormMode.simple,
-                  label: Text(S.of(context).customMealFormSimple),
+                  label: Text(s.customMealFormSimple),
                 ),
                 ButtonSegment(
                   value: CustomMealFormMode.advanced,
-                  label: Text(S.of(context).customMealFormAdvanced),
+                  label: Text(s.customMealFormAdvanced),
                 ),
               ],
               selected: {_formMode},
-              onSelectionChanged: (Set<CustomMealFormMode> selection) {
-                final newMode = selection.first;
+              onSelectionChanged: (selection) {
                 setState(() {
-                  _formMode = newMode;
+                  _formMode = selection.single;
+                  if (_formMode == CustomMealFormMode.simple && _isTotal) {
+                    _presetBasis = null;
+                    _baseQuantityTextController.text =
+                        _mealQuantityTextController.text;
+                    _isTotal = false;
+                    _refreshMicros();
+                  }
                 });
-                _editMealBloc.setFormMode(newMode);
+                _editMealBloc.setFormMode(_formMode);
               },
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            isSimple
-                ? S.of(context).customMealFormSimpleHelp
-                : S.of(context).customMealFormAdvancedHelp,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
         ],
-        TextFormField(
-          controller: _nameTextController,
-          decoration: InputDecoration(
-            labelText: S.of(context).mealNameLabel,
-            border: const OutlineInputBorder(
-              borderRadius: Dimens.borderRadiusM,
-            ),
-          ),
-          keyboardType: TextInputType.text,
-        ),
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: _brandsTextController,
-          decoration: InputDecoration(
-            labelText: S.of(context).mealBrandsLabel,
-            border: const OutlineInputBorder(
-              borderRadius: Dimens.borderRadiusM,
-            ),
-          ),
-          keyboardType: TextInputType.text,
-        ),
-        const SizedBox(height: 16),
-        // Optional barcode (#167). Lets the user attach a code to a custom
-        // meal so a future scan recalls the saved version directly without
-        // round-tripping through Open Food Facts.
-        Semantics(
-          identifier: 'edit-meal-barcode-input',
-          child: TextFormField(
-            controller: _barcodeTextController,
-            decoration: InputDecoration(
-              labelText: S.of(context).customMealBarcodeLabel,
-              hintText: S.of(context).customMealBarcodeHint,
-              border: const OutlineInputBorder(
-                borderRadius: Dimens.borderRadiusM,
-              ),
-              suffixIcon: Semantics(
-                identifier: 'edit-meal-barcode-scan',
-                child: IconButton(
-                  tooltip: S.of(context).customMealBarcodeScanButton,
-                  icon: const Icon(Icons.barcode_reader),
-                  onPressed: _scanBarcodeIntoField,
+        section([
+          Row(
+            children: [
+              if (_mealEntity.source == MealSourceEntity.custom)
+                Flexible(
+                  child: UserImagePickerTile(
+                    kind: UserImageKind.meal,
+                    imagePath: _localImagePath,
+                    onPickFromGallery: () =>
+                        _onPickMealImage(ImageSource.gallery),
+                    onTakePhoto: () => _onPickMealImage(ImageSource.camera),
+                    onRemove: _onRemoveMealImage,
+                  ),
+                )
+              else
+                Flexible(child: _buildRemoteMealImage()),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 2,
+                child: Column(
+                  spacing: 8,
+                  children: [
+                    TextFormField(
+                      controller: _nameTextController,
+                      decoration: InputDecoration(labelText: s.mealNameLabel),
+                    ),
+                    TextFormField(
+                      controller: _brandsTextController,
+                      decoration: InputDecoration(labelText: s.mealBrandsLabel),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            keyboardType: TextInputType.number,
+            ],
           ),
-        ),
-        // Advanced mode: quantity, unit, base-qty, and per/total toggle.
-        // Simple mode omits these — the user types totals for one serving
-        // and the scaffolding is hidden to reduce cognitive load (#232).
-        if (!isSimple) ...[
-          const SizedBox(height: 32),
-          // Unit first: every quantity and nutrition value below is entered
-          // in this unit, so choosing it up front keeps the form consistent
-          // and lets the labels and per-100 helper reflect it (#495).
-          Semantics(
-            identifier: 'edit-meal-unit-selector',
-            child: SegmentedButton<String>(
-              segments: _mealUnitButtonSegment,
-              selected: {selectedUnit ?? _units[2]},
-              onSelectionChanged: (Set<String> newSelection) {
-                setState(() {
-                  selectedUnit = newSelection.first;
-                });
-              },
-            ),
-          ),
-          const SizedBox(height: 24),
-          TextFormField(
-            controller: _mealQuantityTextController,
-            inputFormatters: CustomTextInputFormatter.doubleOnly(),
-            decoration: InputDecoration(
-              labelText: '${S.of(context).mealSizeLabel} ($unitSuffix)',
-              border: const OutlineInputBorder(
-                borderRadius: Dimens.borderRadiusM,
-              ),
-            ),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _servingQuantityTextController,
-            inputFormatters: CustomTextInputFormatter.doubleOnly(),
-            decoration: InputDecoration(
-              labelText:
-                  '${S.of(context).servingSizeLabelMetric} ($unitSuffix)',
-              border: const OutlineInputBorder(
-                borderRadius: Dimens.borderRadiusM,
-              ),
-            ),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _baseQuantityTextController,
-            inputFormatters: CustomTextInputFormatter.doubleOnly(),
-            decoration: InputDecoration(
-              labelText: '${S.of(context).baseQuantityLabel} ($unitSuffix)',
-              border: const OutlineInputBorder(
-                borderRadius: Dimens.borderRadiusM,
-              ),
-            ),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          ),
-          const SizedBox(height: 48),
-          Semantics(
-            identifier: 'edit-meal-nutrients-mode',
-            child: SegmentedButton<bool>(
-              segments: [
-                ButtonSegment(
-                  value: false,
-                  label: Text(
-                    S
-                        .of(context)
-                        .mealNutrientsPerQtyLabel(
-                          _getDisplayQuantity(),
-                          unitSuffix,
-                        ),
+          if (!simple)
+            Semantics(
+              identifier: 'edit-meal-barcode-input',
+              container: true,
+              child: TextFormField(
+                controller: _barcodeTextController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: s.customMealBarcodeLabel,
+                  hintText: s.customMealBarcodeHint,
+                  suffixIcon: Semantics(
+                    identifier: 'edit-meal-barcode-scan',
+                    container: true,
+                    child: IconButton(
+                      tooltip: s.customMealBarcodeScanButton,
+                      icon: const Icon(Icons.barcode_reader),
+                      onPressed: _scanBarcodeIntoField,
+                    ),
                   ),
                 ),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 12),
+        section([
+          Semantics(
+            identifier: 'edit-meal-unit-selector',
+            container: true,
+            child: SegmentedButton<String>(
+              segments: [
                 ButtonSegment(
-                  value: true,
-                  label: Text(S.of(context).mealNutrientsTotalLabel),
+                  value: 'g',
+                  label: Text(_usesImperialUnits ? s.ozUnit : s.gramUnit),
+                ),
+                ButtonSegment(
+                  value: 'ml',
+                  label: Text(
+                    _usesImperialUnits ? s.flOzUnit : s.milliliterUnit,
+                  ),
                 ),
               ],
-              selected: {_isTotal},
-              onSelectionChanged: (Set<bool> newSelection) {
-                setState(() {
-                  _isTotal = newSelection.first;
-                });
+              selected: {selectedUnit},
+              onSelectionChanged: (selection) => setState(() {
+                selectedUnit = selection.single;
+                if (_presetBasis != null) _setPreset(_presetBasis!);
+                _refreshMicros();
+              }),
+            ),
+          ),
+          Semantics(
+            identifier: 'edit-meal-base-quantity',
+            container: true,
+            child: _numberField(
+              _baseQuantityTextController,
+              s.baseQuantityLabel,
+              massUnit,
+              onChange: () {
+                _presetBasis = null;
+                _isTotal = false;
+                _refreshMicros();
               },
             ),
           ),
-        ],
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: _kcalTextController,
-          inputFormatters: CustomTextInputFormatter.doubleOnly(),
-          decoration: InputDecoration(
-            labelText: '${S.of(context).mealEnergyLabel} ($energyUnitSuffix)',
-            helperText: energyHelper,
-            border: const OutlineInputBorder(
-              borderRadius: Dimens.borderRadiusM,
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final amount in [100, 30, 50])
+                Semantics(
+                  identifier: 'edit-meal-base-preset-$amount',
+                  container: true,
+                  child: ChoiceChip(
+                    label: Text(
+                      '${_displayAmount(amount.toString())} $massUnit',
+                    ),
+                    selected:
+                        !_isTotal && double.tryParse(_basisText) == amount,
+                    onSelected: (_) => setState(() {
+                      _isTotal = false;
+                      _setPreset(amount.toDouble());
+                      _refreshMicros();
+                    }),
+                  ),
+                ),
+            ],
+          ),
+          if (simple) Text(s.customMealFormSimpleHelp),
+          if (!simple) ...[
+            _numberField(
+              _mealQuantityTextController,
+              s.mealSizeLabel,
+              massUnit,
+              onChange: _refreshMicros,
             ),
-          ),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        ),
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: _carbsTextController,
-          inputFormatters: CustomTextInputFormatter.doubleOnly(),
-          decoration: InputDecoration(
-            labelText: S.of(context).mealCarbsLabel,
-            helperText: macroHelper,
-            border: const OutlineInputBorder(
-              borderRadius: Dimens.borderRadiusM,
+            _numberField(
+              _servingQuantityTextController,
+              s.servingSizeLabelMetric,
+              massUnit,
             ),
-          ),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        ),
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: _fatTextController,
-          inputFormatters: CustomTextInputFormatter.doubleOnly(),
-          decoration: InputDecoration(
-            labelText: S.of(context).mealFatLabel,
-            helperText: macroHelper,
-            border: const OutlineInputBorder(
-              borderRadius: Dimens.borderRadiusM,
+            Semantics(
+              identifier: 'edit-meal-nutrients-mode',
+              container: true,
+              child: SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(
+                    value: false,
+                    label: Text(
+                      s.mealNutrientsPerQtyLabel(
+                        _baseQuantityTextController.text,
+                        massUnit,
+                      ),
+                    ),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    label: Text(s.mealNutrientsTotalLabel),
+                  ),
+                ],
+                selected: {_isTotal},
+                onSelectionChanged: (selection) => setState(() {
+                  _isTotal = selection.single;
+                  _refreshMicros();
+                }),
+              ),
             ),
+          ],
+        ]),
+        const SizedBox(height: 12),
+        section([
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final largeText = MediaQuery.textScalerOf(context).scale(16) > 23;
+              final width = largeText || constraints.maxWidth < 250
+                  ? constraints.maxWidth
+                  : (constraints.maxWidth - 12) / 2;
+              return Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final (controller, label, unit) in core)
+                    SizedBox(
+                      width: width,
+                      child: _numberField(
+                        controller,
+                        label,
+                        unit,
+                        helper: helper,
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        ),
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: _proteinTextController,
-          inputFormatters: CustomTextInputFormatter.doubleOnly(),
-          decoration: InputDecoration(
-            labelText: S.of(context).mealProteinLabel,
-            helperText: macroHelper,
-            border: const OutlineInputBorder(
-              borderRadius: Dimens.borderRadiusM,
+          _normalizedPreview(core),
+        ]),
+        if (!simple) ...[
+          const SizedBox(height: 12),
+          section([
+            EditMealPortions(
+              portions: _portions,
+              builtIn: _builtInPortions,
+              unit: selectedUnit,
+              onChanged: () => setState(() {}),
             ),
-          ),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        ),
-        if (!isSimple) ...[
-          const SizedBox(height: 32),
-          Text(
-            S.of(context).micronutrientsLabel,
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 8),
-          _buildMicroField(
-            _fiberTextController,
-            S.of(context).fiberLabel,
-            'g',
-            perQtyHelper,
-          ),
-          const SizedBox(height: 16),
-          _buildMicroField(
-            _saturatedFatTextController,
-            S.of(context).saturatedFatLabel,
-            'g',
-            perQtyHelper,
-          ),
-          const SizedBox(height: 16),
-          _buildMicroField(
-            _sugarsTextController,
-            S.of(context).sugarLabel,
-            'g',
-            perQtyHelper,
-          ),
-          const SizedBox(height: 16),
-          _buildMicroField(
-            _sodiumTextController,
-            S.of(context).sodiumLabel,
-            'mg',
-            perQtyHelper,
-          ),
-          const SizedBox(height: 16),
-          _buildMicroField(
-            _calciumTextController,
-            S.of(context).calciumLabel,
-            'mg',
-            perQtyHelper,
-          ),
-          const SizedBox(height: 16),
-          _buildMicroField(
-            _ironTextController,
-            S.of(context).ironLabel,
-            'mg',
-            perQtyHelper,
-          ),
-          const SizedBox(height: 16),
-          _buildMicroField(
-            _potassiumTextController,
-            S.of(context).potassiumLabel,
-            'mg',
-            perQtyHelper,
-          ),
-          const SizedBox(height: 16),
-          _buildMicroField(
-            _magnesiumTextController,
-            S.of(context).magnesiumLabel,
-            'mg',
-            perQtyHelper,
-          ),
-          const SizedBox(height: 16),
-          _buildMicroField(
-            _vitaminDTextController,
-            S.of(context).vitaminDLabel,
-            'µg',
-            perQtyHelper,
-          ),
-          const SizedBox(height: 16),
-          _buildMicroField(
-            _vitaminB12TextController,
-            S.of(context).vitaminB12Label,
-            'µg',
-            perQtyHelper,
-          ),
+          ]),
+          const SizedBox(height: 12),
+          section([
+            Semantics(
+              identifier: 'edit-meal-micronutrients',
+              container: true,
+              child: ExpansionTile(
+                title: Text(s.micronutrientsLabel),
+                children: [
+                  _buildMicroField(
+                    _fiberTextController,
+                    s.fiberLabel,
+                    'g',
+                    helper,
+                  ),
+                  _buildMicroField(
+                    _saturatedFatTextController,
+                    s.saturatedFatLabel,
+                    'g',
+                    helper,
+                  ),
+                  _buildMicroField(
+                    _sugarsTextController,
+                    s.sugarLabel,
+                    'g',
+                    helper,
+                  ),
+                  _buildMicroField(
+                    _sodiumTextController,
+                    s.sodiumLabel,
+                    'mg',
+                    helper,
+                  ),
+                  _buildMicroField(
+                    _calciumTextController,
+                    s.calciumLabel,
+                    'mg',
+                    helper,
+                  ),
+                  _buildMicroField(
+                    _ironTextController,
+                    s.ironLabel,
+                    'mg',
+                    helper,
+                  ),
+                  _buildMicroField(
+                    _potassiumTextController,
+                    s.potassiumLabel,
+                    'mg',
+                    helper,
+                  ),
+                  _buildMicroField(
+                    _magnesiumTextController,
+                    s.magnesiumLabel,
+                    'mg',
+                    helper,
+                  ),
+                  _buildMicroField(
+                    _vitaminDTextController,
+                    s.vitaminDLabel,
+                    'µg',
+                    helper,
+                  ),
+                  _buildMicroField(
+                    _vitaminB12TextController,
+                    s.vitaminB12Label,
+                    'µg',
+                    helper,
+                  ),
+                ],
+              ),
+            ),
+          ]),
         ],
         if (!_editOnly && !_returnTemplate) ...[
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           _SaveForLaterField(
             value: _saveForLater,
-            onChanged: (newValue) {
-              setState(() {
-                _saveForLater = newValue;
-              });
-            },
+            onChanged: (value) => setState(() => _saveForLater = value),
           ),
         ],
       ],
+    );
+  }
+
+  Widget _numberField(
+    TextEditingController controller,
+    String label,
+    String unit, {
+    String? helper,
+    VoidCallback? onChange,
+  }) => TextFormField(
+    controller: controller,
+    inputFormatters: CustomTextInputFormatter.doubleOnly(),
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    decoration: InputDecoration(
+      labelText: label,
+      suffixText: unit,
+      helperText: helper,
+      border: const OutlineInputBorder(),
+    ),
+    onChanged: (_) => setState(() {
+      onChange?.call();
+    }),
+  );
+
+  Widget _normalizedPreview(
+    List<(TextEditingController, String, String)> fields,
+  ) {
+    final s = S.of(context);
+    final amount = double.tryParse(_basisText);
+    final valid = amount != null && amount.isFinite && amount > 0;
+    final factor = factorTo100gFromBase(_basisText);
+    final metricUnit = selectedUnit == 'ml' ? s.milliliterUnit : s.gramUnit;
+    return Semantics(
+      identifier: 'edit-meal-normalized-preview',
+      container: true,
+      child: AppCard(
+        variant: AppCardVariant.filled,
+        color: valid && factor != 1
+            ? Theme.of(context).colorScheme.primaryContainer
+            : null,
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            Text(
+              '${s.loggingNutritionPer100(metricUnit)}${valid && factor != 1 ? "  ×${factor.toStringAsFixed(2)}" : ""}',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            if (valid)
+              Wrap(
+                spacing: 16,
+                runSpacing: 4,
+                children: [
+                  for (final (controller, label, unit) in fields)
+                    Text(
+                      '$label ${((double.tryParse(controller.text) ?? 0) * factor).toStringAsFixed(1)} $unit',
+                      style: const TextStyle(fontFeatures: kTabularFigures),
+                    ),
+                ],
+              )
+            else
+              Text(s.labelScanValuesError),
+          ],
+        ),
+      ),
     );
   }
 
@@ -714,6 +756,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
     String? helperText,
   ) {
     return TextFormField(
+      onChanged: (_) => _editedMicros.add(controller),
       controller: controller,
       inputFormatters: CustomTextInputFormatter.doubleOnly(),
       decoration: InputDecoration(
@@ -734,36 +777,44 @@ class _EditMealScreenState extends State<EditMealScreen> {
     return text.trim().isEmpty ? '0' : text;
   }
 
-  String _getDisplayQuantity() {
-    final text = _baseQuantityTextController.text;
-    return text.isEmpty ? baseQuantity : text;
+  void _setPreset(double amount) {
+    _presetBasis = amount;
+    _baseQuantityTextController.text = _displayAmount(
+      amount.toInt().toString(),
+    );
   }
 
-  /// The unit shown in the Advanced-mode field labels and the per-100
-  /// helper. It follows the unit selector (the first Advanced field) and the
-  /// user's metric/imperial setting, built from the existing localized unit
-  /// tokens so locales like uk/zh keep their own notation (#495).
-  String _massUnitSuffix(BuildContext context) {
-    final s = S.of(context);
-    final unit = selectedUnit ?? _units[2];
-    if (_usesImperialUnits) {
-      switch (unit) {
-        case 'g':
-          return s.ozUnit;
-        case 'ml':
-          return s.flOzUnit;
-        default:
-          return '${s.ozUnit}/${s.flOzUnit}';
+  String _metricAmount(String value) => _usesImperialUnits && value.isNotEmpty
+      ? _convertToMetric(value, selectedUnit)
+      : value;
+  String _displayAmount(String value) => _usesImperialUnits && value.isNotEmpty
+      ? _convertToImperial(value, selectedUnit)
+      : value;
+
+  String get _basisText {
+    if (_isTotal) return _metricAmount(_mealQuantityTextController.text);
+    if (_presetBasis != null) return _presetBasis.toString();
+    final text = _baseQuantityTextController.text.trim();
+    return text.isEmpty ? '100' : _metricAmount(text);
+  }
+
+  void _refreshMicros() {
+    final factor = factorTo100gFromBase(_basisText);
+    for (final entry in _originalMicros.entries) {
+      if (!_editedMicros.contains(entry.key)) {
+        entry.key.text = entry.value == null
+            ? ''
+            : (entry.value! / factor).toString();
       }
     }
-    switch (unit) {
-      case 'g':
-        return s.gramUnit;
-      case 'ml':
-        return s.milliliterUnit;
-      default:
-        return s.gramMilliliterUnit;
+  }
+
+  String _massUnitSuffix(BuildContext context) {
+    final s = S.of(context);
+    if (selectedUnit == 'ml') {
+      return _usesImperialUnits ? s.flOzUnit : s.milliliterUnit;
     }
+    return _usesImperialUnits ? s.ozUnit : s.gramUnit;
   }
 
   /// Set while a save runs, so a second tap on Save before the first one has
@@ -813,230 +864,83 @@ class _EditMealScreenState extends State<EditMealScreen> {
         }
       }
 
-      final MealEntity newMealEntity;
-      if (_formMode == CustomMealFormMode.simple) {
-        // Simple mode (#232): the user typed totals for one serving. Convert
-        // kJ → kcal if needed, then store using baseQuantity="100" so the
-        // entered values land in the per-100g fields without scaling.
-        // The earlier "1" here meant factorTo100g resolved to 100, which
-        // silently multiplied every typed value by 100 on save — 100 kcal
-        // round-tripped to 10000 kcal once the meal was reloaded.
-        final usesKjOnSave = Provider.of<EnergyUnitProvider>(
-          context,
-          listen: false,
-        ).usesKilojoules;
-        final enteredEnergyRaw = double.tryParse(_kcalTextController.text);
-        final kcalTextForSimple = (enteredEnergyRaw != null && usesKjOnSave)
-            ? UnitCalc.kjToKcal(enteredEnergyRaw).toStringAsFixed(1)
-            : _kcalTextController.text;
-        // Treat empty Simple-mode macro fields as an explicit zero rather
-        // than null. A user filling out a custom meal in Simple mode is the
-        // source of truth for that food — many real foods genuinely have
-        // zero of one macro (oil, plain meat, egg whites) and leaving the
-        // field blank should mean "this food has none", not "I don't know".
-        // The previous behaviour persisted null on the per-100g slot, which
-        // the meal-detail sheet's _hasRequiredProductInfoMissing() then
-        // blocked at log time with a "Product missing required kcal or
-        // macronutrients information" message that contradicted the on-
-        // screen 0.0 display.
-        newMealEntity = _editMealBloc.createNewMealEntity(
-          _mealEntity,
-          _nameTextController.text,
-          _brandsTextController.text,
-          "100",
-          "100",
-          "100",
-          _units[2], // g/ml
-          _simpleFieldOrZero(kcalTextForSimple),
-          _simpleFieldOrZero(_carbsTextController.text),
-          _simpleFieldOrZero(_fatTextController.text),
-          _simpleFieldOrZero(_proteinTextController.text),
-          barcodeOverride: rawBarcode,
-          localImagePathOverride: _localImagePath,
-          clearLocalImagePath: _localImageCleared && _localImagePath == null,
+      final simple = _formMode == CustomMealFormMode.simple;
+      final baseText = _basisText;
+      final basis = double.tryParse(baseText);
+      final energy = double.tryParse(_kcalTextController.text);
+      final kcal =
+          energy != null && context.read<EnergyUnitProvider>().usesKilojoules
+          ? UnitCalc.kjToKcal(energy)
+          : energy;
+      final macros = [
+        _carbsTextController,
+        _fatTextController,
+        _proteinTextController,
+      ];
+      final values = macros.map((c) => double.tryParse(c.text) ?? 0.0).toList();
+      final edited = [
+        _kcalTextController,
+        ...macros,
+        ..._editedMicros,
+        _mealQuantityTextController,
+        _servingQuantityTextController,
+      ];
+      if (basis == null ||
+          !basis.isFinite ||
+          basis <= 0 ||
+          edited.any(
+            (c) =>
+                c.text.isNotEmpty &&
+                !(double.tryParse(c.text)?.isFinite ?? false),
+          ) ||
+          edited.any((c) => (double.tryParse(c.text) ?? 0) < 0) ||
+          values.any((v) => v > basis) ||
+          values.reduce((a, b) => a + b) > basis * 1.05 ||
+          (kcal ?? 0) > basis * 9) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(S.of(context).labelScanValuesError)),
         );
-      } else {
-        // Advanced mode: validate nutritional consistency (#213).
-        final baseQty =
-            double.tryParse(_baseQuantityTextController.text) ?? 100.0;
-        // The energy field is rendered in the user's active unit (#177
-        // follow-up). Parse it as that unit and immediately fold it back
-        // to kcal — every downstream check, every persisted value, and
-        // every comparison expects kcal.
-        final usesKjOnSave = Provider.of<EnergyUnitProvider>(
-          context,
-          listen: false,
-        ).usesKilojoules;
-        final enteredEnergyRaw = double.tryParse(_kcalTextController.text);
-        final enteredKcal = enteredEnergyRaw == null
-            ? null
-            : (usesKjOnSave
-                  ? double.parse(
-                      UnitCalc.kjToKcal(enteredEnergyRaw).toStringAsFixed(1),
-                    )
-                  : enteredEnergyRaw);
-        final enteredCarbs = double.tryParse(_carbsTextController.text);
-        final enteredFat = double.tryParse(_fatTextController.text);
-        final enteredProtein = double.tryParse(_proteinTextController.text);
-
-        for (final entry in {
-          'Carbs': enteredCarbs,
-          'Fat': enteredFat,
-          'Protein': enteredProtein,
-        }.entries) {
-          if (entry.value != null && entry.value! > baseQty) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  '${entry.key} cannot exceed base quantity (${baseQty}g/ml)',
-                ),
-              ),
-            );
-            return;
-          }
-        }
-
-        if (enteredCarbs != null &&
-            enteredFat != null &&
-            enteredProtein != null) {
-          final totalMacros = enteredCarbs + enteredFat + enteredProtein;
-          if (totalMacros > baseQty * 1.05) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  'Total macros (${totalMacros.toStringAsFixed(1)}g) exceed base quantity (${baseQty.toStringAsFixed(0)}g)',
-                ),
-              ),
-            );
-            return;
-          }
-        }
-
-        if (enteredKcal != null && enteredKcal > baseQty * 9) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Kcal value seems too high for ${baseQty.toStringAsFixed(0)}g/ml',
-              ),
-            ),
-          );
-          return;
-        }
-
-        // Atwater consistency check (#213): warn if entered kcal disagrees
-        // with 4·carbs + 4·protein + 9·fat by more than 5%. Non-blocking.
-        if (enteredKcal != null &&
-            enteredCarbs != null &&
-            enteredFat != null &&
-            enteredProtein != null) {
-          final expectedKcal =
-              4 * enteredCarbs + 4 * enteredProtein + 9 * enteredFat;
-          final delta = (enteredKcal - expectedKcal).abs();
-          final ceiling = math.max(enteredKcal.abs(), expectedKcal.abs());
-          if (ceiling > 0 && delta > 0.05 * ceiling) {
-            final shouldSaveAnyway = await _showAtwaterWarningDialog();
-            if (!mounted) return;
-            if (shouldSaveAnyway != true) {
-              return;
-            }
-          }
-        }
-
-        // Convert meal size back to metric units if necessary
-        final mealUnitForConversion =
-            selectedUnit ?? _mealEntity.mealUnit ?? '0';
-        final mealQuantity = usesImperialUnits
-            ? _convertToMetric(
-                _mealQuantityTextController.text,
-                mealUnitForConversion,
-              )
-            : _mealQuantityTextController.text;
-        // The serving quantity is loaded and edited in imperial too (see the
-        // initial _convertToImperial above), so it has to fold back to metric
-        // on save the same way the meal size does — otherwise an imperial
-        // serving value is stored raw into a metric field and drifts further
-        // on every reopen (#495).
-        final servingQuantity = usesImperialUnits
-            ? _convertToMetric(
-                _servingQuantityTextController.text,
-                mealUnitForConversion,
-              )
-            : _servingQuantityTextController.text;
-
-        // Convert total → per-base-qty if in total input mode. kcalText
-        // uses the already-kcal-folded value so kJ entries are persisted
-        // in kcal regardless of the display unit.
-        String kcalText = enteredKcal == null
-            ? _kcalTextController.text
-            : enteredKcal.toStringOrEmpty();
-        String carbsText = _carbsTextController.text;
-        String fatText = _fatTextController.text;
-        String proteinText = _proteinTextController.text;
-        String fiberText = _fiberTextController.text;
-        String saturatedFatText = _saturatedFatTextController.text;
-        String sugarsText = _sugarsTextController.text;
-        String sodiumText = _sodiumTextController.text;
-        String calciumText = _calciumTextController.text;
-        String ironText = _ironTextController.text;
-        String potassiumText = _potassiumTextController.text;
-        String magnesiumText = _magnesiumTextController.text;
-        String vitaminDText = _vitaminDTextController.text;
-        String vitaminB12Text = _vitaminB12TextController.text;
-        if (_isTotal) {
-          final mealQty = double.tryParse(mealQuantity) ?? 0.0;
-          final baseQtyForConversion =
-              double.tryParse(_baseQuantityTextController.text) ?? 100.0;
-          if (mealQty > 0) {
-            String convertTotal(String text) {
-              final v = double.tryParse(text);
-              if (v == null) return text;
-              return ((v / mealQty) * baseQtyForConversion).toString();
-            }
-
-            kcalText = convertTotal(kcalText);
-            carbsText = convertTotal(carbsText);
-            fatText = convertTotal(fatText);
-            proteinText = convertTotal(proteinText);
-            fiberText = convertTotal(fiberText);
-            saturatedFatText = convertTotal(saturatedFatText);
-            sugarsText = convertTotal(sugarsText);
-            sodiumText = convertTotal(sodiumText);
-            calciumText = convertTotal(calciumText);
-            ironText = convertTotal(ironText);
-            potassiumText = convertTotal(potassiumText);
-            magnesiumText = convertTotal(magnesiumText);
-            vitaminDText = convertTotal(vitaminDText);
-            vitaminB12Text = convertTotal(vitaminB12Text);
-          }
-        }
-
-        newMealEntity = _editMealBloc.createNewMealEntity(
-          _mealEntity,
-          _nameTextController.text,
-          _brandsTextController.text,
-          mealQuantity,
-          servingQuantity,
-          _baseQuantityTextController.text,
-          selectedUnit,
-          kcalText,
-          carbsText,
-          fatText,
-          proteinText,
-          fiberText: fiberText,
-          saturatedFatText: saturatedFatText,
-          sugarsText: sugarsText,
-          sodiumText: sodiumText,
-          calciumText: calciumText,
-          ironText: ironText,
-          potassiumText: potassiumText,
-          magnesiumText: magnesiumText,
-          vitaminDText: vitaminDText,
-          vitaminB12Text: vitaminB12Text,
-          barcodeOverride: rawBarcode,
-          localImagePathOverride: _localImagePath,
-          clearLocalImagePath: _localImageCleared && _localImagePath == null,
-        );
+        return;
       }
+      if (!simple && kcal != null && macros.every((c) => c.text.isNotEmpty)) {
+        final expected = 4 * values[0] + 9 * values[1] + 4 * values[2];
+        if ((kcal - expected).abs() > 0.05 * math.max(kcal, expected)) {
+          final confirmed = await _showAtwaterWarningDialog();
+          if (!mounted || confirmed != true) return;
+        }
+      }
+      String core(String text) => simple ? _simpleFieldOrZero(text) : text;
+      String? micro(TextEditingController c) =>
+          _editedMicros.contains(c) ? c.text : null;
+      final serving = _metricAmount(_servingQuantityTextController.text);
+      final newMealEntity = _editMealBloc
+          .createNewMealEntity(
+            _mealEntity,
+            _nameTextController.text,
+            _brandsTextController.text,
+            _metricAmount(_mealQuantityTextController.text),
+            serving.isEmpty && (basis != 100 || simple) ? baseText : serving,
+            baseText,
+            selectedUnit,
+            core(kcal?.toString() ?? ''),
+            core(macros[0].text),
+            core(macros[1].text),
+            core(macros[2].text),
+            fiberText: micro(_fiberTextController),
+            saturatedFatText: micro(_saturatedFatTextController),
+            sugarsText: micro(_sugarsTextController),
+            sodiumText: micro(_sodiumTextController),
+            calciumText: micro(_calciumTextController),
+            ironText: micro(_ironTextController),
+            potassiumText: micro(_potassiumTextController),
+            magnesiumText: micro(_magnesiumTextController),
+            vitaminDText: micro(_vitaminDTextController),
+            vitaminB12Text: micro(_vitaminB12TextController),
+            barcodeOverride: rawBarcode,
+            localImagePathOverride: _localImagePath,
+            clearLocalImagePath: _localImageCleared && _localImagePath == null,
+          )
+          .withPortions(_builtInPortions);
 
       // Persist custom meal template (#267). Skipped for one-off entries
       // (#249) when the user has turned off "Save for next time" — the
@@ -1051,9 +955,19 @@ class _EditMealScreenState extends State<EditMealScreen> {
         );
       }
 
+      if (shouldPersistTemplate) await _savePortions(newMealEntity);
+      final result = newMealEntity.withPortions([
+        ...newMealEntity.portions,
+        for (final entry in _portions.entries)
+          MealPortionEntity(
+            label: entry.key,
+            gramWeight: entry.value.amount,
+            localized: true,
+          ),
+      ]);
       if (!mounted) return;
       if (_returnTemplate) {
-        Navigator.of(context).pop(newMealEntity);
+        Navigator.of(context).pop(result);
       } else if (_editOnly) {
         Navigator.of(context).pop();
       } else {
@@ -1061,7 +975,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
           NavigationOptions.mealDetailRoute,
           namedRouteOrFirst(NavigationOptions.addMealRoute),
           arguments: MealDetailScreenArguments(
-            newMealEntity,
+            result,
             _intakeTypeEntity,
             _day,
             usesImperialUnits,
@@ -1186,11 +1100,34 @@ class _EditMealScreenState extends State<EditMealScreen> {
     );
   }
 
-  String? _switchButtonUnit(String? unit) {
-    if (!_units.contains(unit)) {
-      return _units[2]; // Default to g/ml
+  List<MealPortionEntity> get _builtInPortions => _mealEntity.portions
+      .where((p) => _originalPortions[p.label]?.amount != p.gramWeight)
+      .toList();
+
+  Future<void> _savePortions(MealEntity updated) async {
+    final prefs = FoodEntryPreferences.current;
+    if (prefs == null) return;
+    final moved =
+        updated.code != _mealEntity.code ||
+        updated.isLiquid != _mealEntity.isLiquid ||
+        (updated.code == null &&
+            (updated.name != _mealEntity.name ||
+                updated.brands != _mealEntity.brands));
+    for (final entry in _portions.entries) {
+      if (moved || entry.value != _originalPortions[entry.key]) {
+        await prefs.savePortion(
+          updated,
+          entry.key,
+          entry.value.amount,
+          unit: entry.value.unit,
+        );
+      }
     }
-    return unit;
+    for (final name in _originalPortions.keys) {
+      if (moved || !_portions.containsKey(name)) {
+        await prefs.deletePortion(_mealEntity, name);
+      }
+    }
   }
 
   String _convertToImperial(String value, String unit) {
@@ -1209,9 +1146,9 @@ class _EditMealScreenState extends State<EditMealScreen> {
     final double quantityValue = double.tryParse(value) ?? 0.0;
     switch (unit) {
       case 'g':
-        return (UnitCalc.ozToG(quantityValue)).toStringAsFixed(2);
+        return UnitCalc.ozToG(quantityValue).toString();
       case 'ml':
-        return (UnitCalc.flOzToMl(quantityValue)).toStringAsFixed(2);
+        return UnitCalc.flOzToMl(quantityValue).toString();
       default:
         return value;
     }

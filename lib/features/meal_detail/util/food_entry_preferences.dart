@@ -36,13 +36,21 @@ class FoodEntryPreferences {
   Future<void> rememberBatchMatch(String query, String identity) =>
       _db.foodEntryBox.put(_batchKey(query), identity);
 
-  Map<String, double> customPortions(MealEntity food) {
+  Map<String, dynamic> _storedPortions(MealEntity food) {
     final raw = _db.foodEntryBox.get(_customKey(food));
-    if (raw == null) return {};
-    final values = jsonDecode(raw) as Map<String, dynamic>;
-    return values.map(
-      (label, value) => MapEntry(label, (value as num).toDouble()),
-    );
+    return raw == null ? {} : jsonDecode(raw) as Map<String, dynamic>;
+  }
+
+  Map<String, double> customPortions(MealEntity food) =>
+      _storedPortions(food).map((label, value) {
+        // Older entries stored the amount directly in the food's base unit.
+        final amount = value is num ? value : value['amount'] as num;
+        return MapEntry(label, amount.toDouble());
+      });
+
+  String? customPortionUnit(MealEntity food, String name) {
+    final value = _storedPortions(food)[name];
+    return value is Map<String, dynamic> ? value['unit'] as String? : null;
   }
 
   MealEntity withCustomPortions(MealEntity food) {
@@ -75,14 +83,30 @@ class FoodEntryPreferences {
     ]);
   }
 
-  Future<void> savePortion(MealEntity food, String name, double amount) =>
-      _db.foodEntryBox.put(
-        _customKey(food),
-        jsonEncode({...customPortions(food), name: amount}),
-      );
+  Future<void> savePortion(
+    MealEntity food,
+    String name,
+    double amount, {
+    String? unit,
+  }) {
+    if (!amount.isFinite || amount <= 0 || name.trim().isEmpty) {
+      throw ArgumentError('A portion requires a name and positive amount.');
+    }
+    if (unit != null && unit != 'g' && unit != 'ml') {
+      throw ArgumentError.value(unit, 'unit');
+    }
+    // With a 1:1 fallback, the amount also represents the food's base unit.
+    return _db.foodEntryBox.put(
+      _customKey(food),
+      jsonEncode({
+        ..._storedPortions(food),
+        name: {'amount': amount, 'unit': unit ?? (food.isLiquid ? 'ml' : 'g')},
+      }),
+    );
+  }
 
   Future<void> deletePortion(MealEntity food, String name) async {
-    final custom = customPortions(food);
+    final custom = _storedPortions(food);
     if (!custom.containsKey(name)) return;
     custom.remove(name);
     await _db.foodEntryBox.put(_customKey(food), jsonEncode(custom));
@@ -94,8 +118,9 @@ class FoodEntryPreferences {
   String? lastUnit(MealEntity food) {
     final value = _db.foodEntryBox.get(_lastKey(food));
     if (value == null) return null;
-    if (value == 'g' || value == 'oz') return food.isLiquid ? null : value;
-    if (value == 'ml' || value == 'fl.oz') return food.isSolid ? null : value;
+    if (value == 'g' || value == 'oz') return value;
+    if (value == 'ml' || value == 'fl.oz') return value;
+    if (value == defaultServingUnit) return value;
     if (value == 'serving') {
       return food.portions.isEmpty && (food.scalableServingQuantity ?? 0) > 0
           ? value
@@ -112,6 +137,8 @@ class FoodEntryPreferences {
     final value =
         isPortionUnit(unit) && index >= 0 && index < food.portions.length
         ? _signature(food.portions[index])
+        : unit == defaultServingUnit
+        ? unit
         : storedUnit(unit);
     return _db.foodEntryBox.put(_lastKey(food), value);
   }

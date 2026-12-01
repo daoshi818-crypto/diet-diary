@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/low_kcal_warning_card.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/presentation/widgets/main_tab_scroll_inset.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
@@ -102,6 +103,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             state.showActivityTracking,
             state.showMealMacros,
             state.userWeightKg,
+            state.weightChangeKg,
             state.breakfastKcalTarget,
             state.lunchKcalTarget,
             state.dinnerKcalTarget,
@@ -160,6 +162,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     bool showActivityTracking,
     bool showMealMacros,
     double userWeightKg,
+    double? weightChangeKg,
     double breakfastKcalTarget,
     double lunchKcalTarget,
     double dinnerKcalTarget,
@@ -179,34 +182,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       children: [
         ListView(
           padding: EdgeInsets.only(
+            top: MainTabScrollInset.topOf(context) + Dimens.spacing8,
             bottom: widget.bottomPadding + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Dimens.spacing16,
-                Dimens.spacing16,
-                Dimens.spacing16,
-                Dimens.spacing4,
-              ),
-              // Wrap rather than Row so the two chips drop onto a second line
-              // at large text scale instead of overflowing off the edge.
-              child: Wrap(
-                spacing: Dimens.spacing12,
-                runSpacing: Dimens.spacing8,
-                children: [
-                  QuickWeightWidget(
-                    weightKg: userWeightKg,
-                    bodyWeightUnit: bodyWeightUnit,
-                  ),
-                  QuickWaterWidget(
-                    waterMlToday: waterMlToday,
-                    waterGoalMl: waterGoalMl,
-                    usesImperialUnits: usesImperialUnits,
-                  ),
-                ],
-              ),
-            ),
             DashboardWidget(
               totalKcalDaily: totalKcalDaily,
               tdeeKcal: tdeeKcal,
@@ -219,6 +198,47 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               totalCarbsGoal: totalCarbsGoal,
               totalFatsGoal: totalFatsGoal,
               totalProteinsGoal: totalProteinsGoal,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: Dimens.spacing16,
+                vertical: Dimens.spacing12,
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final water = QuickWaterWidget(
+                    waterMlToday: waterMlToday,
+                    waterGoalMl: waterGoalMl,
+                    usesImperialUnits: usesImperialUnits,
+                  );
+                  final weight = QuickWeightWidget(
+                    weightKg: userWeightKg,
+                    weightChangeKg: weightChangeKg,
+                    bodyWeightUnit: bodyWeightUnit,
+                  );
+                  if (constraints.maxWidth < 320 ||
+                      MediaQuery.textScalerOf(context).scale(14) > 19) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        water,
+                        const SizedBox(height: Dimens.spacing8),
+                        weight,
+                      ],
+                    );
+                  }
+                  return IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: water),
+                        const SizedBox(width: Dimens.spacing12),
+                        Expanded(child: weight),
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
             if (CalorieGoalCalc.isBelowRecommendedDailyKcalFloor(
               goalKcal: totalKcalDaily,

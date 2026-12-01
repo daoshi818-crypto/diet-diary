@@ -10,13 +10,14 @@ import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.da
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
-import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
-import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
+import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/serving_label_localizer.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_sort_type.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -25,7 +26,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// name and amount, and the energy on the trailing edge. Replaces the old
 /// 120x120 tile so a day's meals read as a clean scannable list.
 class IntakeCard extends StatelessWidget {
-  static const double thumbSize = 52;
+  static const double thumbSize = 40;
 
   final IntakeEntity intake;
   final Function(BuildContext, IntakeEntity)? onItemLongPressed;
@@ -53,7 +54,6 @@ class IntakeCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final textTheme = Theme.of(context).textTheme;
-    final radius = BorderRadius.circular(Dimens.radiusM);
     final s = S.of(context);
     final macro = switch (sortType) {
       DiarySortType.protein => (intake.totalProteinsGram, s.proteinLabel),
@@ -67,153 +67,180 @@ class IntakeCard extends StatelessWidget {
             locale: Localizations.localeOf(context).toString(),
             decimalDigits: 1,
           ).format(macro.$1);
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Dimens.spacing16,
-        vertical: Dimens.spacing4,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onItemTapped != null
-              ? () => onTappedItem(context, usesImperialUnits)
-              : null,
-          onLongPress: onItemLongPressed != null
-              ? () => onLongPressedItem(context)
-              : null,
-          child: AppCard(
-            variant: AppCardVariant.outlined,
-            borderRadius: Dimens.radiusM,
-            padding: const EdgeInsets.all(Dimens.spacing12),
-            child: Row(
-              children: [
-                _Thumbnail(intake: intake, palette: palette),
-                const SizedBox(width: Dimens.spacing12),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AutoSizeText(
-                        intake.meal.name ?? "?",
-                        style: textTheme.titleSmall?.copyWith(
-                          color: palette.textStrong,
-                        ),
-                        maxLines: 1,
-                        minFontSize: 11,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      MealValueUnitText(
-                        value: intake.amount,
-                        meal: intake.meal,
-                        usesImperialUnits: usesImperialUnits,
-                        textStyle: textTheme.bodySmall?.copyWith(
-                          color: palette.textMuted,
-                          fontFeatures: kTabularFigures,
-                        ),
-                      ),
-                    ],
+    return InkWell(
+      onTap: onItemTapped == null
+          ? null
+          : () => onTappedItem(context, usesImperialUnits),
+      onLongPress: onItemLongPressed == null
+          ? null
+          : () => onLongPressedItem(context),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(
+          start: 12,
+          end: 4,
+          top: 8,
+          bottom: 8,
+        ),
+        child: Row(
+          children: [
+            _Thumbnail(intake: intake, palette: palette),
+            const SizedBox(width: Dimens.spacing12),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AutoSizeText(
+                    intake.meal.name ?? "?",
+                    style: textTheme.titleSmall?.copyWith(
+                      color: palette.textStrong,
+                    ),
+                    maxLines: 1,
+                    minFontSize: 11,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                const SizedBox(width: Dimens.spacing8),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                  const SizedBox(height: 2),
+                  Text(
+                    _portionDescription(context),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: palette.textMuted,
+                      fontFeatures: kTabularFigures,
+                    ),
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      if (macro != null)
-                        Text(
-                          '$macroValue ${s.gramUnit} ${macro.$2}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.labelMedium?.copyWith(
+                  const SizedBox(height: 5),
+                  _MacroRatioStrip(intake: intake, palette: palette),
+                ],
+              ),
+            ),
+            const SizedBox(width: Dimens.spacing8),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.33,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (macro != null)
+                    Text(
+                      '$macroValue ${s.gramUnit} ${macro.$2}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: palette.textStrong,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: kTabularFigures,
+                      ),
+                    ),
+                  Text(
+                    EnergyDisplay.formatWithUnit(context, intake.totalKcal),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: macro == null
+                        ? textTheme.labelMedium?.copyWith(
                             color: palette.textStrong,
                             fontWeight: FontWeight.w700,
                             fontFeatures: kTabularFigures,
+                          )
+                        : textTheme.bodySmall?.copyWith(
+                            color: palette.textMuted,
+                            fontFeatures: kTabularFigures,
                           ),
-                        ),
-                      Text(
-                        EnergyDisplay.formatWithUnit(context, intake.totalKcal),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: macro == null
-                            ? textTheme.labelMedium?.copyWith(
-                                color: palette.textStrong,
-                                fontWeight: FontWeight.w700,
-                                fontFeatures: kTabularFigures,
-                              )
-                            : textTheme.bodySmall?.copyWith(
-                                color: palette.textMuted,
-                                fontFeatures: kTabularFigures,
-                              ),
-                      ),
-                    ],
                   ),
-                ),
-                if (onItemTapped != null ||
-                    onChangeMealType != null ||
-                    onShare != null)
-                  Semantics(
-                    identifier: 'intake-item-menu',
-                    container: true,
-                    child: PopupMenuButton<String>(
-                      tooltip: s.loggingEditFood,
-                      icon: Icon(
-                        Icons.more_vert_rounded,
-                        color: palette.textMuted,
-                      ),
-                      shape: Dimens.shapeM,
-                      onSelected: (action) {
-                        if (action == 'amount') {
-                          onItemTapped?.call(
-                            context,
-                            intake,
-                            usesImperialUnits,
-                          );
-                        } else if (action == 'type') {
-                          _chooseMealType(context);
-                        } else if (action == 'share') {
-                          onShare?.call();
-                        }
-                      },
-                      itemBuilder: (_) => [
-                        if (onChangeMealType != null)
-                          PopupMenuItem(
-                            value: 'type',
-                            child: ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: const Icon(Icons.swap_horiz_rounded),
-                              title: Text(s.loggingMoveMeal),
-                            ),
-                          ),
-                        if (onItemTapped != null)
-                          PopupMenuItem(
-                            value: 'amount',
-                            child: ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: const Icon(Icons.scale_outlined),
-                              title: Text(s.loggingEditFood),
-                            ),
-                          ),
-                        if (onShare != null)
-                          PopupMenuItem(
-                            value: 'share',
-                            child: Text(s.shareFoodLabel),
-                          ),
-                      ],
-                    ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
+            if (onItemTapped != null ||
+                onChangeMealType != null ||
+                onShare != null)
+              Semantics(
+                identifier: 'intake-item-menu',
+                container: true,
+                child: PopupMenuButton<String>(
+                  tooltip: s.loggingEditFood,
+                  icon: Icon(Icons.more_vert_rounded, color: palette.textMuted),
+                  shape: Dimens.shapeM,
+                  onSelected: (action) {
+                    if (action == 'amount') {
+                      onItemTapped?.call(context, intake, usesImperialUnits);
+                    } else if (action == 'type') {
+                      _chooseMealType(context);
+                    } else if (action == 'share') {
+                      onShare?.call();
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    if (onChangeMealType != null)
+                      PopupMenuItem(
+                        value: 'type',
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.swap_horiz_rounded),
+                          title: Text(s.loggingMoveMeal),
+                        ),
+                      ),
+                    if (onItemTapped != null)
+                      PopupMenuItem(
+                        value: 'amount',
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.scale_outlined),
+                          title: Text(s.loggingEditFood),
+                        ),
+                      ),
+                    if (onShare != null)
+                      PopupMenuItem(
+                        value: 'share',
+                        child: Text(s.shareFoodLabel),
+                      ),
+                  ],
+                ),
+              ),
+          ],
         ),
       ),
     );
+  }
+
+  String _portionDescription(BuildContext context) {
+    final s = S.of(context);
+    final unit = storedUnit(intake.unit);
+    final meal = intake.meal;
+    final volume =
+        meal.isLiquid ||
+        unit == 'ml' ||
+        const {'fl.oz', 'fl oz'}.contains(unit);
+    final number = NumberFormat.decimalPattern(
+      Localizations.localeOf(context).toString(),
+    )..maximumFractionDigits = 2;
+    final baseLabel = volume ? s.milliliterUnit : s.gramUnit;
+    final base = '${number.format(intake.amount)} $baseLabel';
+    if (isPortionUnit(unit)) {
+      final quantity = meal.scalableServingQuantity;
+      final label = meal.servingSize?.trim();
+      if (quantity != null &&
+          quantity.isFinite &&
+          quantity > 0 &&
+          label != null &&
+          label.isNotEmpty) {
+        final count = number.format(intake.amount / quantity);
+        return s.homeLoggedPortionAmount(
+          count,
+          localizeServingLabel(s, label),
+          base,
+        );
+      }
+      return base;
+    }
+    if (unit == 'oz') {
+      return '${number.format(UnitCalc.gToOz(intake.amount))} ${s.ozUnit}';
+    }
+    if (const {'fl.oz', 'fl oz'}.contains(unit)) {
+      return '${number.format(UnitCalc.mlToFlOz(intake.amount))} ${s.flOzUnit}';
+    }
+    return base;
   }
 
   void onLongPressedItem(BuildContext context) {
@@ -281,6 +308,45 @@ class IntakeCard extends StatelessWidget {
   }
 }
 
+class _MacroRatioStrip extends StatelessWidget {
+  final IntakeEntity intake;
+  final AppPalette palette;
+
+  const _MacroRatioStrip({required this.intake, required this.palette});
+
+  @override
+  Widget build(BuildContext context) {
+    // Compare each macro's energy contribution in the same unit.
+    final segments = [
+      (intake.totalCarbsGram * 4, palette.carbs),
+      (intake.totalFatsGram * 9, palette.fat),
+      (intake.totalProteinsGram * 4, palette.protein),
+    ].where((segment) => segment.$1.isFinite && segment.$1 > 0).toList();
+    final total = segments.fold(0.0, (sum, segment) => sum + segment.$1);
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(2),
+        child: SizedBox(
+          height: 3.5,
+          child: ColoredBox(
+            color: palette.surfaceMuted,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (energy, color) in segments)
+                  Expanded(
+                    flex: (energy / total * 10000).ceil(),
+                    child: ColoredBox(color: color),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The leading thumbnail: a user photo, the remote OFF/FDC image, or a soft
 /// fallback chip with a food icon — clipped to a rounded square.
 class _Thumbnail extends StatelessWidget {
@@ -293,7 +359,10 @@ class _Thumbnail extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget content;
     if (intake.meal.localImagePath != null) {
-      content = _LocalMealImage(relativePath: intake.meal.localImagePath!);
+      content = _LocalMealImage(
+        relativePath: intake.meal.localImagePath!,
+        fallback: _fallback(),
+      );
     } else if (intake.meal.mainImageUrl != null) {
       content = CachedNetworkImage(
         cacheManager: locator<CacheManager>(),
@@ -306,7 +375,7 @@ class _Thumbnail extends StatelessWidget {
       content = _fallback();
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(Dimens.radiusS),
+      borderRadius: BorderRadius.circular(14),
       child: SizedBox(
         width: IntakeCard.thumbSize,
         height: IntakeCard.thumbSize,
@@ -316,27 +385,30 @@ class _Thumbnail extends StatelessWidget {
   }
 
   Widget _fallback() => Container(
-    color: palette.surfaceMuted,
-    child: Icon(Icons.restaurant_rounded, color: palette.textMuted, size: 24),
+    color: palette.surfaceSubtle,
+    child: Icon(Icons.restaurant_outlined, color: palette.textMuted, size: 24),
   );
 }
 
 class _LocalMealImage extends StatelessWidget {
   final String relativePath;
 
-  const _LocalMealImage({required this.relativePath});
+  final Widget fallback;
+
+  const _LocalMealImage({required this.relativePath, required this.fallback});
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<String>(
       future: UserImageStorage.absolutePath(relativePath),
       builder: (context, snapshot) {
-        if (!snapshot.hasData) return const SizedBox.shrink();
+        if (!snapshot.hasData) return fallback;
         if (!kIsWeb && !File(snapshot.data!).existsSync()) {
-          return const SizedBox.shrink();
+          return fallback;
         }
         return Image(
           image: UserImageStorage.imageProvider(snapshot.data!),
+          errorBuilder: (_, _, _) => fallback,
           fit: BoxFit.cover,
         );
       },

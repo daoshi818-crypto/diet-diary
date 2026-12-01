@@ -248,7 +248,11 @@ class MealEntity extends Equatable {
   /// as it was, because the backend picks the label and the gram weight from
   /// the same portion row — swapping one without the other is how "1 slice"
   /// ends up beside 240 g.
-  MealEntity withServingLabel(String label) => MealEntity(
+  MealEntity withServingLabel(
+    String label, {
+    double? gramWeight,
+    bool localized = true,
+  }) => MealEntity(
     code: code,
     name: name,
     brands: brands,
@@ -257,14 +261,14 @@ class MealEntity extends Equatable {
     url: url,
     mealQuantity: mealQuantity,
     mealUnit: mealUnit,
-    servingQuantity: servingQuantity,
+    servingQuantity: gramWeight ?? servingQuantity,
     servingUnit: servingUnit,
     servingSize: label,
     nutriments: nutriments,
     source: source,
     backendSource: backendSource,
     machineTranslatedName: machineTranslatedName,
-    servingSizeIsLocalized: true,
+    servingSizeIsLocalized: localized,
     portions: portions,
     portionsUnavailable: portionsUnavailable,
     localImagePath: localImagePath,

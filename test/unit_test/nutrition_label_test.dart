@@ -32,6 +32,28 @@ String _json(Object? value) => jsonEncode(value).replaceAllMapped(
 );
 
 void main() {
+  test('an explicit 30 ml serving converts to a normalized liquid food', () {
+    const draft = NutritionLabelDraft(
+      name: 'Oat drink',
+      basisQuantity: 1,
+      basisUnit: 'serving',
+      servingQuantity: 30,
+      servingUnit: 'ml',
+      servingName: 'Small cup',
+      energy: 418.4,
+      energyUnit: 'kJ',
+      protein: 3.4,
+      fat: 4.3,
+      carbs: 17.6,
+    );
+    final food = draft.toMeal();
+    expect(food.mealUnit, 'ml');
+    expect(food.scalableServingQuantity, 30);
+    expect(food.servingSize, 'Small cup');
+    expect(food.nutriments.energyKcal100, closeTo(333.333, 0.001));
+    expect(food.nutriments.carbohydrates100, closeTo(58.667, 0.001));
+  });
+
   test('normalizes a printed 30 g column, kJ and sodium mg exactly once', () {
     final draft = NutritionLabelDraft.fromJson(_label);
     expect(draft.canSave, isTrue);

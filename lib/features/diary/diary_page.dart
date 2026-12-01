@@ -1,5 +1,6 @@
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/presentation/widgets/main_tab_scroll_inset.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -125,6 +126,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
   ) {
     return ListView(
       padding: EdgeInsets.only(
+        top: MainTabScrollInset.topOf(context),
         bottom: Dimens.spacing24 + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
@@ -144,18 +146,21 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
               padding: const EdgeInsets.only(right: Dimens.spacing8),
               child: Semantics(
                 identifier: 'diary-jump-today',
-                child: IconButton.filledTonal(
-                  style: IconButton.styleFrom(
+                container: true,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
                     backgroundColor: Theme.of(
                       context,
                     ).colorScheme.primary.withValues(alpha: 0.12),
                     foregroundColor: Theme.of(context).colorScheme.primary,
                     shape: RoundedRectangleBorder(
-                      borderRadius: Dimens.borderRadiusS,
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
                   icon: const Icon(Icons.today_rounded),
-                  tooltip: MaterialLocalizations.of(context).currentDateLabel,
+                  label: Text(
+                    MaterialLocalizations.of(context).currentDateLabel,
+                  ),
                   onPressed: () =>
                       _onDateSelected(_currentDate, trackedDaysMap),
                 ),

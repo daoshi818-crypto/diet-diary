@@ -6,14 +6,13 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 
 /// Blur and translucency presets for [GlassSurface].
 enum GlassIntensity {
-  /// Top pinned bars: sigma 14, opacity 0.80.
+  /// Top pinned bars.
   subtle,
 
-  /// Floating navigation bar, tray footer, quick circular actions: sigma 18,
-  /// opacity 0.78.
+  /// Floating navigation bars, trays, and quick actions.
   regular,
 
-  /// Modal sheets and panels: sigma 24, opacity 0.86.
+  /// Modal sheets and panels.
   sheet,
 }
 
@@ -78,11 +77,14 @@ class GlassSurface extends StatelessWidget {
       );
     }
 
-    final (sigma, opacity) = switch (intensity) {
-      GlassIntensity.subtle => (14.0, 0.80),
-      GlassIntensity.regular => (18.0, 0.78),
-      GlassIntensity.sheet => (24.0, 0.86),
+    final (sigma, topAlpha, bottomAlpha) = switch (intensity) {
+      GlassIntensity.subtle => isDark ? (16.0, 0.56, 0.70) : (16.0, 0.58, 0.72),
+      GlassIntensity.regular =>
+        isDark ? (22.0, 0.56, 0.74) : (22.0, 0.60, 0.76),
+      GlassIntensity.sheet => isDark ? (28.0, 0.74, 0.88) : (28.0, 0.78, 0.90),
     };
+    final tint = palette.glassFill(opacity: 1);
+    final topTint = Color.lerp(tint, Colors.white, isDark ? 0.09 : 0.36)!;
 
     final surfaceContent = showTopHighlight
         ? CustomPaint(
@@ -99,10 +101,21 @@ class GlassSurface extends StatelessWidget {
       child: ClipRRect(
         borderRadius: borderRadius,
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+          filter: ImageFilter.blur(
+            sigmaX: sigma,
+            sigmaY: sigma,
+            tileMode: TileMode.clamp,
+          ),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: palette.glassFill(opacity: opacity),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  topTint.withValues(alpha: topAlpha),
+                  tint.withValues(alpha: bottomAlpha),
+                ],
+              ),
               borderRadius: borderRadius,
               border: Border.all(
                 color: palette.glassBorder,
@@ -129,14 +142,15 @@ class _GlassTopHighlightPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
+    const strokeWidth = 1.25;
     final rrect = borderRadius
         .toRRect(Offset.zero & size)
-        .deflate(Dimens.hairline);
+        .deflate(strokeWidth / 2);
     if (rrect.width <= 0 || rrect.height <= 0) return;
 
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = Dimens.hairline
+      ..strokeWidth = strokeWidth
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,

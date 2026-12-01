@@ -3,11 +3,15 @@ import 'package:opennutritracker/features/add_meal/data/food_catalog_updater.dar
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/log_water_dialog.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
+import 'package:opennutritracker/features/add_meal/presentation/screens/nutrition_label_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/add_item_bottom_sheet.dart';
+import 'package:opennutritracker/core/presentation/widgets/ambient_canvas.dart';
 import 'package:opennutritracker/core/presentation/widgets/demo_mode_banner.dart';
 import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
+import 'package:opennutritracker/core/presentation/widgets/main_tab_scroll_inset.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/health_rationale_service.dart';
@@ -135,10 +139,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       const ProfilePage(),
     ];
     _appbarPages = [
-      const HomeAppbar(),
-      MainAppbar(title: S.of(context).diaryLabel, iconData: Icons.book),
-      MainAppbar(title: S.of(context).trendsLabel, iconData: Icons.insights),
-      MainAppbar(title: S.of(context).youLabel, iconData: Icons.account_circle),
+      HomeAppbar(onScan: _openNutritionLabel),
+      MainAppbar(title: S.of(context).diaryLabel, iconData: Icons.book_rounded),
+      MainAppbar(
+        title: S.of(context).trendsLabel,
+        iconData: Icons.insights_rounded,
+      ),
+      MainAppbar(
+        title: S.of(context).youLabel,
+        iconData: Icons.account_circle_rounded,
+      ),
     ];
     super.didChangeDependencies();
   }
@@ -149,81 +159,94 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final navHeight =
         68 + (MediaQuery.textScalerOf(context).scale(12) - 12).clamp(0, 16);
-    return Scaffold(
-      extendBody: true,
-      appBar: _appbarPages[_selectedPageIndex],
-      body: Column(
-        children: [
-          if (_isDemoData) const DemoModeBanner(),
-          Expanded(
-            child: IndexedStack(
-              index: _selectedPageIndex,
-              children: _bodyPages,
+    final appBar = _appbarPages[_selectedPageIndex];
+    final topInset = _isDemoData
+        ? null
+        : MediaQuery.paddingOf(context).top +
+              appBar.preferredSize.height +
+              Dimens.spacing12;
+    return AmbientCanvas(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        extendBodyBehindAppBar: !_isDemoData,
+        extendBody: !_isDemoData,
+        appBar: appBar,
+        body: Column(
+          children: [
+            if (_isDemoData) const DemoModeBanner(),
+            Expanded(
+              child: MainTabScrollInset(
+                top: topInset,
+                child: IndexedStack(
+                  index: _selectedPageIndex,
+                  children: _bodyPages,
+                ),
+              ),
             ),
-          ),
-        ],
-      ),
-      floatingActionButton: _selectedPageIndex == 0
-          ? _homeQuickActions(context, palette)
-          : null,
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-          child: GlassSurface(
-            key: const ValueKey('main-floating-nav-bar'),
-            intensity: GlassIntensity.regular,
-            borderRadius: BorderRadius.circular(28),
-            child: SizedBox(
-              height: navHeight.toDouble(),
-              child: Row(
-                children: [
-                  _NavItem(
-                    id: 'nav-home',
-                    icon: Icons.home_outlined,
-                    selectedIcon: Icons.home_rounded,
-                    label: S.of(context).homeLabel,
-                    index: 0,
-                    selectedIndex: _selectedPageIndex,
-                    palette: palette,
-                    onTap: _setPage,
-                  ),
-                  _NavItem(
-                    id: 'nav-diary',
-                    icon: Icons.book_outlined,
-                    selectedIcon: Icons.book_rounded,
-                    label: S.of(context).diaryLabel,
-                    index: 1,
-                    selectedIndex: _selectedPageIndex,
-                    palette: palette,
-                    onTap: _setPage,
-                  ),
-                  SizedBox(
-                    width: 56,
-                    child: Center(child: _addButton(context)),
-                  ),
-                  _NavItem(
-                    id: 'nav-trends',
-                    icon: Icons.insights_outlined,
-                    selectedIcon: Icons.insights_rounded,
-                    label: S.of(context).trendsLabel,
-                    index: 2,
-                    selectedIndex: _selectedPageIndex,
-                    palette: palette,
-                    onTap: _setPage,
-                  ),
-                  _NavItem(
-                    id: 'nav-you',
-                    icon: Icons.account_circle_outlined,
-                    selectedIcon: Icons.account_circle_rounded,
-                    label: S.of(context).youLabel,
-                    index: 3,
-                    selectedIndex: _selectedPageIndex,
-                    palette: palette,
-                    onTap: _setPage,
-                  ),
-                ],
+          ],
+        ),
+        floatingActionButton: _selectedPageIndex == 0
+            ? _homeQuickActions(context, palette)
+            : null,
+        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: GlassSurface(
+              key: const ValueKey('main-floating-nav-bar'),
+              intensity: GlassIntensity.regular,
+              borderRadius: BorderRadius.circular(28),
+              child: SizedBox(
+                height: navHeight.toDouble(),
+                child: Row(
+                  children: [
+                    _NavItem(
+                      id: 'nav-home',
+                      icon: Icons.home_outlined,
+                      selectedIcon: Icons.home_rounded,
+                      label: S.of(context).homeLabel,
+                      index: 0,
+                      selectedIndex: _selectedPageIndex,
+                      palette: palette,
+                      onTap: _setPage,
+                    ),
+                    _NavItem(
+                      id: 'nav-diary',
+                      icon: Icons.book_outlined,
+                      selectedIcon: Icons.book_rounded,
+                      label: S.of(context).diaryLabel,
+                      index: 1,
+                      selectedIndex: _selectedPageIndex,
+                      palette: palette,
+                      onTap: _setPage,
+                    ),
+                    SizedBox(
+                      width: 56,
+                      child: Center(child: _addButton(context)),
+                    ),
+                    _NavItem(
+                      id: 'nav-trends',
+                      icon: Icons.insights_outlined,
+                      selectedIcon: Icons.insights_rounded,
+                      label: S.of(context).trendsLabel,
+                      index: 2,
+                      selectedIndex: _selectedPageIndex,
+                      palette: palette,
+                      onTap: _setPage,
+                    ),
+                    _NavItem(
+                      id: 'nav-you',
+                      icon: Icons.account_circle_outlined,
+                      selectedIcon: Icons.account_circle_rounded,
+                      label: S.of(context).youLabel,
+                      index: 3,
+                      selectedIndex: _selectedPageIndex,
+                      palette: palette,
+                      onTap: _setPage,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -238,28 +261,41 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       identifier: 'fab-add-item',
       child: DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color.lerp(scheme.primary, Colors.white, 0.14)!,
+              scheme.primary,
+            ],
+          ),
           boxShadow: [
             BoxShadow(
-              color: scheme.primary.withValues(alpha: 0.30),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+              color: scheme.primary.withValues(alpha: 0.36),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
         child: SizedBox.square(
-          dimension: 48,
+          dimension: 50,
           child: FloatingActionButton.small(
             onPressed: () => _onFabPressed(context),
             tooltip: S.of(context).addLabel,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(22),
+            backgroundColor: Colors.transparent,
+            foregroundColor: scheme.onPrimary,
+            elevation: 0,
+            focusElevation: 0,
+            hoverElevation: 0,
+            highlightElevation: 0,
+            shape: CircleBorder(
               side: BorderSide(
-                color: Colors.white.withValues(alpha: 0.22),
-                width: Dimens.hairline,
+                color: Colors.white.withValues(alpha: 0.34),
+                width: 1.2,
               ),
             ),
-            child: const Icon(Icons.add),
+            child: const Icon(Icons.add_rounded),
           ),
         ),
       ),
@@ -270,8 +306,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final accent = Theme.of(context).colorScheme.primary;
     return GlassSurface(
       intensity: GlassIntensity.regular,
-      borderRadius: BorderRadius.circular(24),
-      showTopHighlight: true,
+      borderRadius: BorderRadius.circular(26),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -281,7 +316,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             S.of(context).quickRecordFood,
             Icons.restaurant_rounded,
             accent,
-            _openFood,
+            () => _openFood(),
           ),
           Container(width: 24, height: Dimens.hairline, color: palette.border),
           _quickAction(
@@ -329,7 +364,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _openFood() async {
+  Future<void> _openNutritionLabel() async {
+    final meal = await Navigator.of(context).push<MealEntity>(
+      MaterialPageRoute(builder: (_) => const NutritionLabelScreen()),
+    );
+    if (!mounted || meal == null) return;
+    await _openFood(initialMeal: meal);
+  }
+
+  Future<void> _openFood({MealEntity? initialMeal}) async {
     final config = await locator<GetConfigUsecase>().getConfig();
     if (!mounted) return;
     await Navigator.of(context).pushNamed(
@@ -342,6 +385,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           ),
         ),
         locator<HomeBloc>().currentDay,
+        initialMeal: initialMeal,
       ),
     );
   }

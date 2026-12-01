@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
+import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -93,13 +94,15 @@ Future<void> _pump(WidgetTester tester, {required bool imperial}) async {
   await tester.pump();
 }
 
-/// The water card's chart is the only one with today's water as its last
-/// spot.
-LineChart _waterChart(WidgetTester tester, double todayY) => tester
-    .widgetList<LineChart>(find.byType(LineChart))
-    .firstWhere(
-      (c) => (c.data.lineBarsData.first.spots.last.y - todayY).abs() < 0.001,
-    );
+BarChart _waterChart(WidgetTester tester, double todayY) {
+  final chart = tester.widget<BarChart>(find.byType(BarChart));
+  expect(chart.data.barGroups, hasLength(7));
+  final rods = chart.data.barGroups.map((group) => group.barRods.single);
+  expect(rods.last.toY, closeTo(todayY, .001));
+  expect(rods.take(6).every((rod) => rod.toY == 0), isTrue);
+  expect(rods.every((rod) => rod.color == AppPalette.light.waterColor), isTrue);
+  return chart;
+}
 
 void main() {
   tearDown(() async => locator.reset());
@@ -124,7 +127,10 @@ void main() {
   ) async {
     await _pump(tester, imperial: false);
 
-    expect(find.text(l10nEn.waterChipLabel(200, _goalMl)), findsOneWidget);
+    final average = tester.widget<Text>(
+      find.text(l10nEn.waterChipLabel(200, _goalMl)),
+    );
+    expect(average.style?.color, AppPalette.light.waterColor);
 
     final chart = _waterChart(tester, _todayMl.toDouble());
     expect(chart.data.extraLinesData.horizontalLines.single.y, _goalMl);

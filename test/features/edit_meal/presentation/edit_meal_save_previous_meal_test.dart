@@ -49,27 +49,30 @@ void main() {
     await getIt.reset();
   });
 
-  MealEntity customMeal({required String? code, required String name}) =>
-      MealEntity(
-        code: code,
-        name: name,
-        url: null,
-        mealQuantity: '100',
-        mealUnit: 'gml',
-        servingQuantity: 100,
-        servingUnit: 'gml',
-        servingSize: '',
-        nutriments: const MealNutrimentsEntity(
-          energyKcal100: 370,
-          carbohydrates100: 60,
-          fat100: 7,
-          proteins100: 13,
-          sugars100: null,
-          saturatedFat100: null,
-          fiber100: null,
-        ),
-        source: MealSourceEntity.custom,
-      );
+  MealEntity customMeal({
+    required String? code,
+    required String name,
+    String unit = 'gml',
+  }) => MealEntity(
+    code: code,
+    name: name,
+    url: null,
+    mealQuantity: '100',
+    mealUnit: unit,
+    servingQuantity: 100,
+    servingUnit: unit,
+    servingSize: '',
+    nutriments: const MealNutrimentsEntity(
+      energyKcal100: 370,
+      carbohydrates100: 60,
+      fat100: 7,
+      proteins100: 13,
+      sugars100: null,
+      saturatedFat100: null,
+      fiber100: null,
+    ),
+    source: MealSourceEntity.custom,
+  );
 
   /// Opens the editor the way the custom meal list does (`editOnly`).
   Future<void> pumpEditor(WidgetTester tester, MealEntity meal) async {
@@ -109,17 +112,92 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> save(WidgetTester tester) async {
-    await tester.tap(
-      find.widgetWithText(FilledButton, l10nEn.buttonSaveLabel),
-    );
+  Future<void> advanced(WidgetTester tester) async {
+    await tester.tap(find.text(l10nEn.customMealFormAdvanced));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('adding a barcode saves with the meal as it was before',
-      (tester) async {
+  Finder field(String label) => find.widgetWithText(TextFormField, label);
+
+  Future<void> save(WidgetTester tester) async {
+    await tester.tap(find.widgetWithText(FilledButton, l10nEn.buttonSaveLabel));
+    await tester.pumpAndSettle();
+  }
+
+  for (final mode in CustomMealFormMode.values) {
+    for (final unit in ['g', 'ml']) {
+      testWidgets('$mode previews and saves a 30 $unit nutrition label', (
+        tester,
+      ) async {
+        final meal = unit == 'g'
+            ? MealEntity.empty()
+            : customMeal(code: 'liquid-fixture', name: 'Milk', unit: unit);
+        await pumpEditor(tester, meal);
+        expect(field(l10nEn.customMealBarcodeLabel), findsNothing);
+        if (mode == CustomMealFormMode.advanced) await advanced(tester);
+        final basis = tester.widget<TextFormField>(
+          field(l10nEn.baseQuantityLabel),
+        );
+        expect(basis.controller!.text, '100');
+        final selector = find.descendant(
+          of: find.bySemanticsIdentifier('edit-meal-unit-selector'),
+          matching: find.byType(SegmentedButton<String>),
+        );
+        expect(tester.widget<SegmentedButton<String>>(selector).selected, {
+          unit,
+        });
+        await tester.enterText(
+          field(l10nEn.mealNameLabel),
+          unit == 'g' ? 'Cereal' : 'Milk',
+        );
+        if (mode == CustomMealFormMode.advanced) {
+          await tester.tap(find.widgetWithText(ChoiceChip, '30 $unit'));
+          await tester.pump();
+          await tester.tap(find.text(l10nEn.micronutrientsLabel));
+          await tester.pumpAndSettle();
+          await tester.enterText(field(l10nEn.fiberLabel), '2.1');
+        } else {
+          await tester.enterText(field(l10nEn.baseQuantityLabel), '30');
+        }
+        await tester.enterText(field(l10nEn.mealEnergyLabel), '128');
+        await tester.enterText(field(l10nEn.mealCarbsLabel), '17.6');
+        await tester.enterText(field(l10nEn.mealFatLabel), '4.3');
+        await tester.enterText(field(l10nEn.mealProteinLabel), '3.4');
+        await tester.pump();
+        final preview = find.bySemanticsIdentifier(
+          'edit-meal-normalized-preview',
+        );
+        expect(
+          find.descendant(
+            of: preview,
+            matching: find.textContaining(l10nEn.loggingNutritionPer100(unit)),
+          ),
+          findsOneWidget,
+        );
+        for (final value in ['426.7', '58.7', '14.3', '11.3']) {
+          expect(find.textContaining(value), findsOneWidget);
+        }
+        await save(tester);
+        final saved = dataSource.saves.single.$1;
+        expect(saved.mealUnit, unit);
+        if (unit == 'g') expect(saved.servingQuantity, 30);
+        expect(saved.nutriments.energyKcal100, closeTo(426.7, 0.1));
+        expect(saved.nutriments.carbohydrates100, closeTo(58.7, 0.1));
+        expect(saved.nutriments.fat100, closeTo(14.3, 0.1));
+        expect(saved.nutriments.proteins100, closeTo(11.3, 0.1));
+        if (mode == CustomMealFormMode.advanced) {
+          expect(saved.nutriments.fiber100, closeTo(7, 0.01));
+        }
+      });
+    }
+  }
+
+  testWidgets('adding a barcode saves with the meal as it was before', (
+    tester,
+  ) async {
     await pumpEditor(tester, customMeal(code: 'uuid-oats', name: 'Oats'));
 
+    await advanced(tester);
     await tester.enterText(
       find.widgetWithText(TextFormField, l10nEn.customMealBarcodeLabel),
       '4006381333931',
@@ -137,8 +215,9 @@ void main() {
     expect(find.text('custom meals'), findsOneWidget);
   });
 
-  testWidgets('renaming a meal without a code saves with its old name',
-      (tester) async {
+  testWidgets('renaming a meal without a code saves with its old name', (
+    tester,
+  ) async {
     await pumpEditor(tester, customMeal(code: null, name: 'Banana'));
 
     await tester.enterText(
@@ -157,10 +236,9 @@ void main() {
     expect(intakeRepository.moves.single.$2.name, equals('Banana, ripe'));
   });
 
-  testWidgets('blanking the barcode field removes the barcode',
-      (tester) async {
+  testWidgets('blanking the barcode field removes the barcode', (tester) async {
     await pumpEditor(tester, customMeal(code: '4006381333931', name: 'Oats'));
-
+    await advanced(tester);
     await tester.enterText(
       find.widgetWithText(TextFormField, l10nEn.customMealBarcodeLabel),
       '',
@@ -174,17 +252,21 @@ void main() {
     expect(previous?.code, equals('4006381333931'));
   });
 
-  testWidgets('a second tap on Save while the first is saving does nothing',
-      (tester) async {
+  testWidgets('a second tap on Save while the first is saving does nothing', (
+    tester,
+  ) async {
     await pumpEditor(tester, customMeal(code: '4006381333931', name: 'Oats'));
+    await advanced(tester);
     await tester.enterText(
       find.widgetWithText(TextFormField, l10nEn.customMealBarcodeLabel),
       '',
     );
     dataSource.gate = Completer<void>();
 
-    final saveButton =
-        find.widgetWithText(FilledButton, l10nEn.buttonSaveLabel);
+    final saveButton = find.widgetWithText(
+      FilledButton,
+      l10nEn.buttonSaveLabel,
+    );
     await tester.tap(saveButton);
     await tester.pump();
     await tester.tap(saveButton);
@@ -249,6 +331,9 @@ class _FakeGetConfigUsecase implements GetConfigUsecase {
 }
 
 class _FakeConfigRepository implements ConfigRepository {
+  @override
+  Future<void> setCustomMealFormMode(String mode) async {}
+
   @override
   Future<String?> getCustomMealFormMode() async =>
       CustomMealFormMode.simple.name;

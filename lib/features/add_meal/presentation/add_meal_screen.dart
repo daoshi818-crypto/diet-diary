@@ -2,6 +2,7 @@ import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/food_macro_summary.dart';
 import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
@@ -342,7 +343,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
                     constraints: const BoxConstraints(maxWidth: 840),
                     child: LayoutBuilder(
                       builder: (context, constraints) {
-                        final compact = MediaQuery.sizeOf(context).width < 600;
+                        final short =
+                            constraints.maxHeight /
+                                MediaQuery.textScalerOf(context).scale(1) <
+                            230;
+                        final compact = constraints.maxWidth < 600 || short;
                         return Column(
                           children: [
                             Padding(
@@ -361,7 +366,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
                                     describeOpen: false,
                                     showAi: !_aiHidden,
                                     compact: compact,
-                                    singleRow: constraints.maxHeight < 250,
+                                    singleRow: short,
                                     onNutritionLabelPressed:
                                         _openNutritionLabel,
                                   ),
@@ -370,7 +375,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
                                     searchStringListener: _searchStringListener,
                                     onSearchSubmit: _onSearchSubmit,
                                     onSearchChanged: _onSearchChanged,
-                                    onBarcodePressed: null,
+                                    onBarcodePressed: _aiHidden
+                                        ? null
+                                        : _onBarcodeIconPressed,
+                                    barcodeIdentifier:
+                                        'add-meal-method-barcode',
                                     compact: compact,
                                   ),
                                   SizedBox(height: compact ? 4 : 8),
@@ -387,31 +396,23 @@ class _AddMealScreenState extends State<AddMealScreen> {
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  if (_catalog != null)
-                                    FoodCategoryRail(
-                                      categories: _categories,
-                                      selected: _categoryId,
-                                      bottomPadding: trayClearance,
-                                      onSelected: (id) => setState(() {
-                                        _categoryId = id;
-                                        _source = _SearchSource.all;
-                                      }),
-                                    ),
+                                  FoodCategoryRail(
+                                    categories: _categories,
+                                    selected: _categoryId,
+                                    bottomPadding: trayClearance,
+                                    onSelected: (id) =>
+                                        setState(() => _categoryId = id),
+                                  ),
                                   Expanded(
-                                    child: Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: _catalog == null ? 16 : 0,
-                                      ),
-                                      child: ValueListenableBuilder<String>(
-                                        valueListenable: _searchStringListener,
-                                        builder: (context, query, _) =>
-                                            _buildResults(
-                                              context,
-                                              palette,
-                                              query,
-                                              bottomPadding: trayClearance,
-                                            ),
-                                      ),
+                                    child: ValueListenableBuilder<String>(
+                                      valueListenable: _searchStringListener,
+                                      builder: (context, query, _) =>
+                                          _buildResults(
+                                            context,
+                                            palette,
+                                            query,
+                                            bottomPadding: trayClearance,
+                                          ),
                                     ),
                                   ),
                                 ],
@@ -439,6 +440,13 @@ class _AddMealScreenState extends State<AddMealScreen> {
     maxItems: maxItems,
     showHeader: showHeader,
     compact: true,
+  );
+
+  Widget _trayMacros({bool compact = false}) => FoodMacroSummary(
+    carbs: _logTray.totalCarbsGram,
+    fat: _logTray.totalFatGram,
+    protein: _logTray.totalProteinGram,
+    compact: compact,
   );
 
   Widget _buildTrayFooter() {
@@ -472,6 +480,10 @@ class _AddMealScreenState extends State<AddMealScreen> {
                   ),
                 ),
               ],
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: _trayMacros(),
             ),
             ConstrainedBox(
               constraints: BoxConstraints(
@@ -553,6 +565,10 @@ class _AddMealScreenState extends State<AddMealScreen> {
                                   style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(fontFeatures: kTabularFigures),
                                 ),
+                                if (!_logTray.isEmpty &&
+                                    !showItems &&
+                                    !_fullTray)
+                                  _trayMacros(compact: true),
                               ],
                             ),
                           ),
@@ -611,6 +627,8 @@ class _AddMealScreenState extends State<AddMealScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _trayMacros(),
+          const SizedBox(height: 8),
           _trayList(showHeader: false),
           const SizedBox(height: 12),
           Semantics(
@@ -1280,8 +1298,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
               child: ListView.builder(
                 padding: EdgeInsets.only(bottom: bottomPadding),
                 itemCount: meals.length,
-                itemBuilder: (context, index) =>
-                    _mealCard(meals[index], state.usesImperialUnits),
+                itemBuilder: (context, index) => _mealCard(
+                  meals[index],
+                  state.usesImperialUnits,
+                  showFavourite: true,
+                ),
               ),
             );
           }
@@ -1336,6 +1357,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
                   return terms.every(text.contains);
                 })
                 .toList();
+            meals = _categoryMeals(meals);
             if (query.trim().isNotEmpty) {
               meals = rankMealsByRelevance(meals, query);
             }
@@ -1415,10 +1437,15 @@ class _AddMealScreenState extends State<AddMealScreen> {
 
   /// A search result, wired to this screen's list: opening it adds there,
   /// and its + asks for an explicit amount before adding to the list.
-  Widget _mealCard(MealEntity meal, bool usesImperialUnits) => MealItemCard(
+  Widget _mealCard(
+    MealEntity meal,
+    bool usesImperialUnits, {
+    bool showFavourite = false,
+  }) => MealItemCard(
     day: _day,
     mealEntity: meal,
-    compact: _catalog != null,
+    compact: true,
+    showCompactFavourite: showFavourite,
     addMealType: _mealType,
     usesImperialUnits: usesImperialUnits,
     logTray: _logTray,
@@ -1494,7 +1521,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
         if (!mounted) return;
         await mealDetailBloc.addIntake(
           context,
-          item.unit,
+          item.selectionUnit ?? item.unit,
           item.amount.toString(),
           item.intakeType ?? type,
           item.meal,

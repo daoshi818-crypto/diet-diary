@@ -21,6 +21,8 @@ double convertQuantityToBaseUnit(
   String unit,
   MealEntity meal,
 ) {
+  if (unit == defaultServingUnit) return quantity * defaultServingAmount;
+
   // A named portion scales by its own weight. Falls through to the old
   // serving path when the food has no portion list — every meal that is not
   // a fresh backend search result — so nothing that worked before changes.
@@ -58,6 +60,28 @@ double convertQuantityToBaseUnit(
     return UnitCalc.flOzToMl(quantity);
   }
   return quantity;
+}
+
+/// Freeze the selected portion on the embedded diary food before a write.
+MealEntity recordedPortion(MealEntity meal, String unit) {
+  if (!isPortionUnit(unit)) return meal;
+  if (unit == defaultServingUnit) {
+    return meal.withServingLabel(
+      '100 ${meal.isLiquid ? 'ml' : 'g'}',
+      gramWeight: defaultServingAmount,
+      localized: false,
+    );
+  }
+  final index = effectivePortionIndex(unit);
+  if (index >= 0 && index < meal.portions.length) {
+    final portion = meal.portions[index];
+    return meal.withServingLabel(
+      portion.label,
+      gramWeight: portion.gramWeight,
+      localized: portion.localized,
+    );
+  }
+  return meal;
 }
 
 /// Energy for [quantity] of [meal] entered in [unit], or null when the meal

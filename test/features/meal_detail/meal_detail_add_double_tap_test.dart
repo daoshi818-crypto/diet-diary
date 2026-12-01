@@ -153,7 +153,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final add = find.byIcon(Icons.add_rounded);
+    final add = find.bySemanticsIdentifier('meal-detail-add');
 
     await tester.tap(add);
     await tester.tap(add, warnIfMissed: false);
@@ -163,7 +163,7 @@ void main() {
 
     expect(bloc.saves, 1);
     final button = tester.widget<ButtonStyleButton>(
-      find.ancestor(of: add, matching: find.bySubtype<ButtonStyleButton>()),
+      find.descendant(of: add, matching: find.bySubtype<ButtonStyleButton>()),
     );
     expect(button.onPressed, isNull);
 

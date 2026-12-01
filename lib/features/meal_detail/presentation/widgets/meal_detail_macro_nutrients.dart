@@ -1,3 +1,5 @@
+import 'package:opennutritracker/generated/l10n.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -45,6 +47,62 @@ class MealDetailMacroNutrients extends StatelessWidget {
           style: textTheme.bodyMedium?.copyWith(color: palette.textMuted),
         ),
       ],
+    );
+  }
+}
+
+class PortionMacroCards extends StatelessWidget {
+  final MealEntity meal;
+  final double amount;
+
+  const PortionMacroCards({
+    super.key,
+    required this.meal,
+    required this.amount,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).brightness == Brightness.dark
+        ? AppPalette.dark
+        : AppPalette.light;
+    final s = S.of(context);
+    final n = meal.nutriments;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns =
+            constraints.maxWidth < 260 ||
+                MediaQuery.textScalerOf(context).scale(16) > 24
+            ? 1
+            : 3;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (label, perUnit, color) in [
+              (s.carbsLabel, n.carbohydratesPerUnit, palette.carbs),
+              (s.fatLabel, n.fatPerUnit, palette.fat),
+              (s.proteinLabel, n.proteinsPerUnit, palette.protein),
+            ])
+              Container(
+                width: (constraints.maxWidth - (columns - 1) * 8) / columns,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: palette.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: MealDetailMacroNutrients(
+                  typeString: label,
+                  value: perUnit == null ? null : amount * perUnit,
+                  color: color,
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

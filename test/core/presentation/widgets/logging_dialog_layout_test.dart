@@ -1,3 +1,5 @@
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_portion_entity.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_macro_nutrients.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -106,7 +108,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('quantity opens in grams and returns the entered weight', (
+  testWidgets('quantity switches units and scales a selected egg portion', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -121,7 +123,23 @@ void main() {
                 onPressed: () async {
                   final item = await showFoodQuantitySheet(
                     context: context,
-                    meal: _meal,
+                    meal: _meal.withPortions(const [
+                      MealPortionEntity(
+                        label: 'Small egg',
+                        gramWeight: 42,
+                        localized: true,
+                      ),
+                      MealPortionEntity(
+                        label: 'Medium egg',
+                        gramWeight: 50,
+                        localized: true,
+                      ),
+                      MealPortionEntity(
+                        label: 'Large egg',
+                        gramWeight: 60,
+                        localized: true,
+                      ),
+                    ]),
                     day: DateTime(2026, 11, 21),
                     type: IntakeTypeEntity.lunch,
                     usesImperialUnits: false,
@@ -147,15 +165,44 @@ void main() {
       find.byType(SegmentedButton<String>),
     );
     expect(units.selected, {'g'});
-    await tester.enterText(field, '50');
+    Finder unit(String value) => find.descendant(
+      of: find.bySemanticsIdentifier('meal-detail-unit'),
+      matching: find.text(value),
+    );
+    await tester.tap(unit('Volume'));
     await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<SegmentedButton<String>>(find.byType(SegmentedButton<String>))
+          .selected,
+      {'ml'},
+    );
+    await tester.tap(unit('Portion'));
+    await tester.pumpAndSettle();
+    final specification = find.bySemanticsIdentifier('meal-detail-portion');
+    await tester.ensureVisible(specification);
+    await tester.tap(specification);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Large egg').last);
+    await tester.pumpAndSettle();
+    final quantity = find.descendant(
+      of: find.bySemanticsIdentifier('meal-detail-quantity'),
+      matching: find.byType(TextFormField),
+    );
+    await tester.enterText(quantity, '2');
+    await tester.pumpAndSettle();
+    expect(find.text('240 kcal'), findsOneWidget);
+    final macros = tester.widgetList<MealDetailMacroNutrients>(
+      find.byType(MealDetailMacroNutrients),
+    );
+    expect(macros.map((macro) => macro.value), [24, 12, 6]);
     final confirm = find.byWidgetPredicate(
       (w) => w is Semantics && w.properties.identifier == 'meal-detail-add',
     );
     await tester.ensureVisible(confirm);
     await tester.tap(confirm);
     await tester.pumpAndSettle();
-    expect(find.text('weight=50.0'), findsOneWidget);
+    expect(find.text('weight=120.0'), findsOneWidget);
   });
 
   for (final size in [const Size(375, 667), const Size(812, 375)]) {

@@ -1,4 +1,6 @@
 import 'package:opennutritracker/core/presentation/widgets/app_modal_sheet.dart';
+import 'package:opennutritracker/core/presentation/widgets/ambient_canvas.dart';
+import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -39,6 +41,8 @@ class _NutritionLabelScreenState extends State<NutritionLabelScreen> {
       'name',
       'brand',
       'basis',
+      'serving-quantity',
+      'serving-name',
       'energy',
       'protein',
       'fat',
@@ -49,6 +53,7 @@ class _NutritionLabelScreenState extends State<NutritionLabelScreen> {
       key: TextEditingController(),
   };
   String _unit = 'g';
+  String _servingUnit = 'g';
   String _energyUnit = 'kcal';
   String _notes = '';
   String? _error;
@@ -68,14 +73,23 @@ class _NutritionLabelScreenState extends State<NutritionLabelScreen> {
         value == null ? '' : value.toString().replaceFirst(RegExp(r'\.0$'), '');
     _fields['name']!.text = draft.name;
     _fields['brand']!.text = draft.brand;
-    _fields['basis']!.text = n(draft.basisQuantity);
+    _fields['basis']!.text = draft.printedServingBasis
+        ? '1'
+        : n(draft.basisQuantity);
     _fields['energy']!.text = n(draft.energy);
     _fields['protein']!.text = n(draft.protein);
     _fields['fat']!.text = n(draft.fat);
     _fields['carbs']!.text = n(draft.carbs);
     _fields['fiber']!.text = n(draft.fiber);
     _fields['sodium']!.text = n(draft.sodiumMg);
-    _unit = draft.basisUnit;
+    _fields['serving-quantity']!.text = n(
+      draft.printedServingBasis ? draft.basisQuantity : draft.servingQuantity,
+    );
+    _fields['serving-name']!.text = draft.servingName;
+    _servingUnit = draft.basisUnit == 'serving'
+        ? draft.servingUnit
+        : draft.basisUnit;
+    _unit = draft.printedServingBasis ? 'serving' : draft.basisUnit;
     _energyUnit = draft.energyUnit;
     _notes = draft.notes;
     _hasDraft = true;
@@ -89,6 +103,9 @@ class _NutritionLabelScreenState extends State<NutritionLabelScreen> {
     brand: _fields['brand']!.text.trim(),
     basisQuantity: _number('basis'),
     basisUnit: _unit,
+    servingQuantity: _number('serving-quantity'),
+    servingUnit: _unit == 'serving' ? _servingUnit : _unit,
+    servingName: _fields['serving-name']!.text.trim(),
     energy: _number('energy'),
     energyUnit: _energyUnit,
     protein: _number('protein'),
@@ -247,261 +264,398 @@ class _NutritionLabelScreenState extends State<NutritionLabelScreen> {
     final busy = _reading || _saving;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(s.labelScanTitle),
-        actions: [
-          Semantics(
-            identifier: 'nutrition-label-configure',
-            child: IconButton(
-              onPressed: busy ? null : _configure,
-              tooltip: s.labelScanAiSettings,
-              icon: const Icon(Icons.settings_outlined),
-            ),
+    return AmbientCanvas(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          flexibleSpace: const GlassSurface(
+            intensity: GlassIntensity.subtle,
+            borderRadius: BorderRadius.zero,
+            showShadow: false,
+            child: SizedBox.expand(),
           ),
-        ],
-      ),
-      bottomNavigationBar: _hasDraft
-          ? Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.viewInsetsOf(context).bottom,
+          title: Text(s.labelScanTitle),
+          actions: [
+            Semantics(
+              identifier: 'nutrition-label-configure',
+              child: IconButton(
+                onPressed: busy ? null : _configure,
+                tooltip: s.labelScanAiSettings,
+                icon: const Icon(Icons.settings_outlined),
               ),
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: Semantics(
-                    identifier: 'nutrition-label-save',
-                    child: FilledButton.icon(
-                      onPressed: busy ? null : _save,
-                      icon: const Icon(Icons.playlist_add_check_rounded),
-                      label: Text(
-                        _saving ? s.labelScanSaving : s.labelScanSave,
-                      ),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
+            ),
+          ],
+        ),
+        bottomNavigationBar: _hasDraft
+            ? Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewInsetsOf(context).bottom,
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                    child: GlassSurface(
+                      padding: const EdgeInsets.all(8),
+                      child: Semantics(
+                        identifier: 'nutrition-label-save',
+                        child: FilledButton.icon(
+                          onPressed: busy ? null : _save,
+                          icon: const Icon(Icons.playlist_add_check_rounded),
+                          label: Text(
+                            _saving ? s.labelScanSaving : s.labelScanSave,
+                          ),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52),
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            )
-          : null,
-      body: SafeArea(
-        top: false,
-        child: AbsorbPointer(
-          absorbing: busy,
-          child: Form(
-            key: _form,
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              children: [
-                if (_image == null && !_hasDraft) ...[
-                  Container(
-                    height: 136,
-                    decoration: BoxDecoration(
-                      color: colors.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: colors.outlineVariant),
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(
-                      Icons.document_scanner_outlined,
-                      size: 40,
-                      color: colors.primary,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(s.labelScanIntro, style: theme.textTheme.bodyMedium),
-                  const SizedBox(height: 12),
-                ],
-                if (_image != null) ...[
-                  Semantics(
-                    identifier: 'nutrition-label-original',
-                    child: InkWell(
-                      onTap: () => showDialog<void>(
-                        context: context,
-                        builder: (context) => Dialog.fullscreen(
-                          child: Stack(
-                            children: [
-                              Positioned.fill(
-                                child: InteractiveViewer(
-                                  child: Image.memory(
-                                    _image!,
-                                    fit: BoxFit.contain,
-                                  ),
+              )
+            : null,
+        body: SafeArea(
+          top: false,
+          child: AbsorbPointer(
+            absorbing: busy,
+            child: Form(
+              key: _form,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppCard(
+                      variant: AppCardVariant.outlined,
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_image == null && !_hasDraft) ...[
+                            Container(
+                              height: 136,
+                              decoration: BoxDecoration(
+                                color: colors.surfaceContainerLow,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: colors.outlineVariant,
                                 ),
                               ),
-                              SafeArea(
-                                child: Align(
-                                  alignment: Alignment.bottomCenter,
-                                  child: Semantics(
-                                    identifier: 'nutrition-label-close-image',
-                                    child: CloseButton(
-                                      onPressed: () => Navigator.pop(context),
+                              alignment: Alignment.center,
+                              child: Icon(
+                                Icons.document_scanner_outlined,
+                                size: 40,
+                                color: colors.primary,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              s.labelScanIntro,
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          if (_image != null) ...[
+                            Semantics(
+                              identifier: 'nutrition-label-original',
+                              child: InkWell(
+                                onTap: () => showDialog<void>(
+                                  context: context,
+                                  builder: (context) => Dialog.fullscreen(
+                                    child: Stack(
+                                      children: [
+                                        Positioned.fill(
+                                          child: InteractiveViewer(
+                                            child: Image.memory(
+                                              _image!,
+                                              fit: BoxFit.contain,
+                                            ),
+                                          ),
+                                        ),
+                                        SafeArea(
+                                          child: Align(
+                                            alignment: Alignment.bottomCenter,
+                                            child: Semantics(
+                                              identifier:
+                                                  'nutrition-label-close-image',
+                                              child: CloseButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(context),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
+                                borderRadius: BorderRadius.circular(16),
+                                child: Column(
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(16),
+                                      child: Image.memory(
+                                        _image!,
+                                        height: 80,
+                                        fit: BoxFit.contain,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      s.labelScanViewOriginal,
+                                      style: theme.textTheme.labelLarge
+                                          ?.copyWith(color: colors.primary),
+                                    ),
+                                    const SizedBox(height: 8),
+                                  ],
+                                ),
                               ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                      child: Column(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: Image.memory(
-                              _image!,
-                              height: 150,
-                              fit: BoxFit.contain,
                             ),
+                            const SizedBox(height: 12),
+                          ],
+                          Semantics(
+                            identifier: 'nutrition-label-pick',
+                            child: _hasDraft
+                                ? OutlinedButton.icon(
+                                    onPressed: _pick,
+                                    icon: const Icon(
+                                      Icons.document_scanner_outlined,
+                                    ),
+                                    label: Text(s.labelScanAgain),
+                                  )
+                                : FilledButton.icon(
+                                    onPressed: _pick,
+                                    icon: const Icon(
+                                      Icons.document_scanner_outlined,
+                                    ),
+                                    label: Text(s.labelScanPick),
+                                  ),
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            s.labelScanViewOriginal,
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: colors.primary,
+                          if (_reading) ...[
+                            const SizedBox(height: 16),
+                            const LinearProgressIndicator(),
+                            const SizedBox(height: 8),
+                            Text(s.labelScanReading),
+                          ],
+                          if (_error != null)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  _error!,
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 8),
                         ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                Semantics(
-                  identifier: 'nutrition-label-pick',
-                  child: _hasDraft
-                      ? OutlinedButton.icon(
-                          onPressed: _pick,
-                          icon: const Icon(Icons.document_scanner_outlined),
-                          label: Text(s.labelScanAgain),
-                        )
-                      : FilledButton.icon(
-                          onPressed: _pick,
-                          icon: const Icon(Icons.document_scanner_outlined),
-                          label: Text(s.labelScanPick),
-                        ),
-                ),
-                if (_reading) ...[
-                  const SizedBox(height: 16),
-                  const LinearProgressIndicator(),
-                  const SizedBox(height: 8),
-                  Text(s.labelScanReading),
-                ],
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        _error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
+                    if (_hasDraft) ...[
+                      const SizedBox(height: 16),
+                      AppCard(
+                        variant: AppCardVariant.outlined,
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              s.labelScanReview,
+                              style: theme.textTheme.titleLarge,
+                            ),
+                            if (_notes.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text(_notes),
+                              ),
+                            const SizedBox(height: 16),
+                            _field('name', s.labelScanFoodName, text: true),
+                            _field(
+                              'brand',
+                              s.labelScanBrand,
+                              text: true,
+                              optional: true,
+                            ),
+                            Text(
+                              s.labelScanBasisHint,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 12),
+                            _field(
+                              'basis',
+                              s.labelScanBasis,
+                              suffix: _unit == 'serving'
+                                  ? s.servingLabel
+                                  : _unit,
+                            ),
+                            Semantics(
+                              identifier: 'nutrition-label-basis-unit',
+                              child: SegmentedButton<String>(
+                                showSelectedIcon: false,
+                                segments: [
+                                  const ButtonSegment(
+                                    value: 'g',
+                                    label: Text('g'),
+                                  ),
+                                  const ButtonSegment(
+                                    value: 'ml',
+                                    label: Text('ml'),
+                                  ),
+                                  ButtonSegment(
+                                    value: 'serving',
+                                    label: Text(s.servingLabel),
+                                  ),
+                                ],
+                                selected: {_unit},
+                                onSelectionChanged: (v) => setState(() {
+                                  if (v.single == 'serving') {
+                                    _servingUnit = _unit;
+                                    if (_fields['serving-quantity']!
+                                        .text
+                                        .isEmpty) {
+                                      _fields['serving-quantity']!.text =
+                                          _fields['basis']!.text;
+                                    }
+                                    _fields['basis']!.text = '1';
+                                  } else if (_unit == 'serving') {
+                                    final basis = _draft.physicalBasis;
+                                    _fields['basis']!.text =
+                                        basis?.toString() ?? '';
+                                  }
+                                  _unit = v.single;
+                                }),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            _field(
+                              'serving-name',
+                              s.foodPortionName,
+                              text: true,
+                              optional: true,
+                            ),
+                            _field(
+                              'serving-quantity',
+                              s.foodPortionBaseAmount,
+                              suffix: _unit == 'serving' ? _servingUnit : _unit,
+                              optional: _unit != 'serving',
+                            ),
+                            if (_unit == 'serving')
+                              Semantics(
+                                identifier: 'nutrition-label-serving-unit',
+                                child: SegmentedButton<String>(
+                                  segments: const [
+                                    ButtonSegment(value: 'g', label: Text('g')),
+                                    ButtonSegment(
+                                      value: 'ml',
+                                      label: Text('ml'),
+                                    ),
+                                  ],
+                                  selected: {_servingUnit},
+                                  onSelectionChanged: (v) =>
+                                      setState(() => _servingUnit = v.single),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                    ),
-                  ),
-                if (_hasDraft) ...[
-                  const SizedBox(height: 16),
-                  AppCard(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          s.labelScanReview,
-                          style: theme.textTheme.titleLarge,
-                        ),
-                        if (_notes.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(_notes),
-                          ),
-                        const SizedBox(height: 16),
-                        _field('name', s.labelScanFoodName, text: true),
-                        _field(
-                          'brand',
-                          s.labelScanBrand,
-                          text: true,
-                          optional: true,
-                        ),
-                        Text(
-                          s.labelScanBasisHint,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 12),
-                        _field('basis', s.labelScanBasis, suffix: _unit),
-                        Semantics(
-                          identifier: 'nutrition-label-basis-unit',
-                          child: SegmentedButton<String>(
-                            segments: const [
-                              ButtonSegment(value: 'g', label: Text('g')),
-                              ButtonSegment(value: 'ml', label: Text('ml')),
-                            ],
-                            selected: {_unit},
-                            onSelectionChanged: (v) =>
-                                setState(() => _unit = v.single),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        _field('energy', s.energyLabel, suffix: _energyUnit),
-                        Semantics(
-                          identifier: 'nutrition-label-energy-unit',
-                          child: SegmentedButton<String>(
-                            segments: const [
-                              ButtonSegment(value: 'kcal', label: Text('kcal')),
-                              ButtonSegment(value: 'kJ', label: Text('kJ')),
-                            ],
-                            selected: {_energyUnit},
-                            onSelectionChanged: (v) =>
-                                setState(() => _energyUnit = v.single),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        _field('protein', s.proteinLabel, suffix: 'g'),
-                        _field('fat', s.fatLabel, suffix: 'g'),
-                        _field('carbs', s.carbsLabel, suffix: 'g'),
-                        Semantics(
-                          identifier: 'nutrition-label-optional',
-                          child: ExpansionTile(
-                            tilePadding: EdgeInsets.zero,
-                            title: Text(s.labelScanOptional),
-                            children: [
-                              _field(
-                                'fiber',
-                                s.labelScanFiber,
-                                suffix: 'g',
-                                optional: true,
+                      const SizedBox(height: 12),
+                      AppCard(
+                        variant: AppCardVariant.outlined,
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              s.labelScanShortTitle,
+                              style: theme.textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 12),
+                            Semantics(
+                              identifier: 'nutrition-label-energy-unit',
+                              child: SegmentedButton<String>(
+                                segments: const [
+                                  ButtonSegment(
+                                    value: 'kcal',
+                                    label: Text('kcal'),
+                                  ),
+                                  ButtonSegment(value: 'kJ', label: Text('kJ')),
+                                ],
+                                selected: {_energyUnit},
+                                onSelectionChanged: (v) =>
+                                    setState(() => _energyUnit = v.single),
                               ),
+                            ),
+                            const SizedBox(height: 16),
+                            _pair(
                               _field(
-                                'sodium',
-                                s.labelScanSodium,
-                                suffix: 'mg',
-                                optional: true,
+                                'energy',
+                                s.energyLabel,
+                                suffix: _energyUnit,
                               ),
-                            ],
-                          ),
+                              _field('protein', s.proteinLabel, suffix: 'g'),
+                            ),
+                            _pair(
+                              _field('fat', s.fatLabel, suffix: 'g'),
+                              _field('carbs', s.carbsLabel, suffix: 'g'),
+                            ),
+                            Semantics(
+                              identifier: 'nutrition-label-optional',
+                              child: _pair(
+                                _field(
+                                  'fiber',
+                                  s.labelScanFiber,
+                                  suffix: 'g',
+                                  optional: true,
+                                ),
+                                _field(
+                                  'sodium',
+                                  s.labelScanSodium,
+                                  suffix: 'mg',
+                                  optional: true,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              s.labelScanNormalizeHint,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
                         ),
-                        Text(
-                          s.labelScanNormalizeHint,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),
       ),
     );
   }
+
+  Widget _pair(Widget first, Widget second) => LayoutBuilder(
+    builder: (context, constraints) {
+      if (constraints.maxWidth < MediaQuery.textScalerOf(context).scale(240)) {
+        return Column(children: [first, second]);
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: first),
+          const SizedBox(width: 10),
+          Expanded(child: second),
+        ],
+      );
+    },
+  );
 
   Widget _field(
     String key,
@@ -536,7 +690,10 @@ class _NutritionLabelScreenState extends State<NutritionLabelScreen> {
                 : null;
           }
           final n = _number(key);
-          return n == null || !n.isFinite || n < 0 || (key == 'basis' && n <= 0)
+          return n == null ||
+                  !n.isFinite ||
+                  n < 0 ||
+                  ((key == 'basis' || key == 'serving-quantity') && n <= 0)
               ? S.of(context).labelScanRequired
               : null;
         },

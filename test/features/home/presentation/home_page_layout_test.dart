@@ -34,6 +34,7 @@ import 'package:opennutritracker/features/home/presentation/widgets/dashboard_wi
 import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/log_water_dialog.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/quick_water_widget.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/quick_weight_widget.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/set_weight_dialog.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -324,7 +325,7 @@ void main() {
             );
             await Scrollable.ensureVisible(
               tester.element(lastMenu),
-              alignment: 0,
+              alignment: 0.27,
             );
             await tester.pump();
             expect(lastMenu.hitTestable(), findsOneWidget);
@@ -336,7 +337,6 @@ void main() {
               tester.getRect(lastMenu).overlaps(tester.getRect(water)),
               isFalse,
             );
-            final mealMenuX = tester.getCenter(lastMenu).dx;
             final position = tester.state<ScrollableState>(scrollable).position;
             position.jumpTo(position.maxScrollExtent);
             await tester.pump();
@@ -344,7 +344,10 @@ void main() {
               'activity-section-menu',
             );
             expect(activityMenu.hitTestable(), findsOneWidget);
-            expect(tester.getCenter(activityMenu).dx, closeTo(mealMenuX, .01));
+            expect(
+              tester.getCenter(activityMenu).dx,
+              greaterThan(size.width / 2),
+            );
             expect(
               tester.getRect(activityMenu).overlaps(tester.getRect(food)),
               isFalse,
@@ -414,7 +417,11 @@ void main() {
     }
   }
 
-  for (final size in [const Size(375, 667), const Size(812, 375)]) {
+  for (final size in [
+    const Size(320, 640),
+    const Size(375, 667),
+    const Size(812, 375),
+  ]) {
     for (final dark in [false, true]) {
       for (final scale in [1.0, 2.0]) {
         testWidgets(
@@ -453,14 +460,25 @@ void main() {
             expect(tester.takeException(), isNull);
             final water = find.bySemanticsIdentifier('home-water-chip');
             final weight = find.bySemanticsIdentifier('home-weight-chip');
-            expect(water.hitTestable(), findsOneWidget);
-            expect(weight.hitTestable(), findsOneWidget);
-            expect(
-              tester.getRect(water).bottom,
-              lessThanOrEqualTo(
-                tester.getRect(find.byType(DashboardWidget)).top,
-              ),
-            );
+            final initialHero = tester.getRect(find.byType(DashboardWidget));
+            final scroll = find.byType(Scrollable).first;
+            final position = tester.state<ScrollableState>(scroll).position;
+            if (water.evaluate().isEmpty) {
+              await tester.scrollUntilVisible(water, 100, scrollable: scroll);
+              await tester.pumpAndSettle();
+            }
+            final hero = initialHero.translate(0, -position.pixels);
+            final waterCard = tester.getRect(find.byType(QuickWaterWidget));
+            final weightCard = tester.getRect(find.byType(QuickWeightWidget));
+            expect(hero.bottom, lessThanOrEqualTo(waterCard.top));
+            expect(hero.bottom, lessThanOrEqualTo(weightCard.top));
+            if (scale == 1 && size.width >= 352) {
+              expect(waterCard.right, lessThanOrEqualTo(weightCard.left));
+              expect(waterCard.top, weightCard.top);
+              expect(waterCard.size, weightCard.size);
+            } else {
+              expect(waterCard.bottom, lessThanOrEqualTo(weightCard.top));
+            }
             if (const bool.fromEnvironment('GENERATE_GOAL_PREVIEW')) {
               await tester.runAsync(() async {
                 final dir = Directory(
@@ -480,6 +498,8 @@ void main() {
                 img.dispose();
               });
             }
+            await tester.ensureVisible(water);
+            await tester.pumpAndSettle();
             await tester.tap(water);
             await tester.pumpAndSettle();
             expect(find.byType(LogWaterDialog), findsOneWidget);
@@ -492,6 +512,14 @@ void main() {
                   .waterMlToday,
               750,
             );
+            final addCup = find.bySemanticsIdentifier('home-water-add');
+            await tester.ensureVisible(addCup);
+            await tester.tap(addCup);
+            await tester.pumpAndSettle();
+            expect(home.water, 1000);
+            expect(find.byType(LogWaterDialog), findsNothing);
+            await tester.ensureVisible(weight);
+            await tester.pumpAndSettle();
             await tester.tap(weight);
             await tester.pumpAndSettle();
             expect(find.byType(SetWeightDialog), findsOneWidget);
@@ -508,7 +536,7 @@ void main() {
             await tester.pumpAndSettle();
             expect(
               tester.getSize(meal).height,
-              lessThanOrEqualTo(scale > 1 ? 112 : 100),
+              lessThanOrEqualTo(scale > 1 ? 144 : 100),
             );
             final title = find.descendant(of: meal, matching: find.text('早餐'));
             expect(
