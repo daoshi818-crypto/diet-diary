@@ -437,12 +437,20 @@ void main() {
                 )
                 .first;
             await tester.scrollUntilVisible(mode, 160, scrollable: scrollable);
-            await tester.ensureVisible(mode);
+            await Scrollable.ensureVisible(
+              tester.element(mode),
+              alignment: 0.35,
+            );
+            await tester.pumpAndSettle();
             await tester.tap(mode);
             await tester.pumpAndSettle();
             final menu = find.byType(DropdownButtonFormField<String>);
             await tester.scrollUntilVisible(menu, 90, scrollable: scrollable);
-            await tester.ensureVisible(menu);
+            await Scrollable.ensureVisible(
+              tester.element(menu),
+              alignment: 0.35,
+            );
+            await tester.pumpAndSettle();
             await tester.tap(menu);
             await tester.pumpAndSettle();
             final portion = find.textContaining('一份外卖米饭').last;

@@ -5,7 +5,6 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/app_theme.dart';
-import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -79,7 +78,7 @@ class QuickWaterWidget extends StatelessWidget {
               ),
             ),
           Padding(
-            padding: const EdgeInsetsDirectional.only(end: 4),
+            padding: const EdgeInsetsDirectional.only(end: 6),
             child: Row(
               children: [
                 Expanded(
@@ -95,36 +94,47 @@ class QuickWaterWidget extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsetsDirectional.fromSTEB(
                           12,
-                          12,
-                          0,
-                          12,
+                          10,
+                          4,
+                          10,
                         ),
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              Icons.water_drop_outlined,
-                              size: 18,
-                              color: palette.waterColor,
-                            ),
-                            const SizedBox(width: Dimens.spacing8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.water_drop_outlined,
+                                  size: 15,
+                                  color: palette.waterColor,
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
                                     s.trendsWaterLabel,
-                                    style: textTheme.labelMedium,
-                                  ),
-                                  Text(
-                                    label,
-                                    style: textTheme.labelLarge?.copyWith(
-                                      color: palette.textStrong,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: textTheme.labelMedium?.copyWith(
+                                      color: palette.waterColor,
                                       fontWeight: FontWeight.w700,
-                                      fontFeatures: kTabularFigures,
                                     ),
                                   ),
-                                ],
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                style: textTheme.labelLarge?.copyWith(
+                                  color: palette.textStrong,
+                                  fontWeight: FontWeight.w800,
+                                  fontFeatures: kTabularFigures,
+                                ),
                               ),
                             ),
                           ],
@@ -137,9 +147,10 @@ class QuickWaterWidget extends StatelessWidget {
                   identifier: 'home-water-add',
                   child: IconButton(
                     tooltip: addCupLabel,
+                    padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(
-                      width: 48,
-                      height: 48,
+                      width: 38,
+                      height: 38,
                     ),
                     onPressed: () => locator<HomeBloc>().addWaterIntake(cupMl),
                     icon: Ink(

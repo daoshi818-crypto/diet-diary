@@ -353,4 +353,27 @@ void main() {
     );
     expect(menu.items!.map((item) => item.value), ['serving#1']);
   });
+
+  testWidgets('gram presets show compact 50/100/200 trio and mode switcher', (
+    tester,
+  ) async {
+    await _pumpSheet(
+      tester,
+      product: _solidWithServing(),
+      quantityController: TextEditingController(text: '100'),
+      initialUnit: 'g',
+      onChanged: (_, _) {},
+    );
+    expect(find.bySemanticsIdentifier('meal-detail-preset-50'), findsOneWidget);
+    expect(
+      find.bySemanticsIdentifier('meal-detail-preset-100'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsIdentifier('meal-detail-preset-200'),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsIdentifier('meal-detail-preset-30'), findsNothing);
+    expect(find.bySemanticsIdentifier('meal-detail-preset-150'), findsNothing);
+  });
 }

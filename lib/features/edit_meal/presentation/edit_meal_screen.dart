@@ -235,68 +235,68 @@ class _EditMealScreenState extends State<EditMealScreen> {
     // flips between kcal and kJ in Settings while this screen is open.
     final usesKj = context.watch<EnergyUnitProvider>().usesKilojoules;
     _maybeReinterpretKcalField(usesKj);
+    final toolbarHeight = MediaQuery.textScalerOf(
+      context,
+    ).scale(kToolbarHeight);
     return AmbientCanvas(
-      child: SafeArea(
-        child: Scaffold(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        extendBodyBehindAppBar: true,
+        appBar: AppBar(
           backgroundColor: Colors.transparent,
-          appBar: AppBar(
-            backgroundColor: Colors.transparent,
-            flexibleSpace: const GlassSurface(
-              intensity: GlassIntensity.subtle,
-              showShadow: false,
-              borderRadius: BorderRadius.zero,
-              child: SizedBox.expand(),
-            ),
-            surfaceTintColor: Colors.transparent,
-            toolbarHeight: MediaQuery.textScalerOf(
+          flexibleSpace: const GlassSurface(
+            intensity: GlassIntensity.subtle,
+            showShadow: false,
+            borderRadius: BorderRadius.zero,
+            child: SizedBox.expand(),
+          ),
+          surfaceTintColor: Colors.transparent,
+          toolbarHeight: toolbarHeight,
+          title: Text(
+            S.of(context).editMealLabel,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(
               context,
-            ).scale(kToolbarHeight),
-            title: Text(
-              S.of(context).editMealLabel,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            actions: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  Dimens.spacing16,
-                  0,
-                  Dimens.spacing16,
-                  0,
-                ),
-                child: Semantics(
-                  identifier: 'edit-meal-save',
-                  child: FilledButton(
-                    onPressed: () => _onSavePressed(_usesImperialUnits),
-                    style: FilledButton.styleFrom(
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: Dimens.borderRadiusM,
-                      ),
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Dimens.spacing16,
+                0,
+                Dimens.spacing16,
+                0,
+              ),
+              child: Semantics(
+                identifier: 'edit-meal-save',
+                child: FilledButton(
+                  onPressed: () => _onSavePressed(_usesImperialUnits),
+                  style: FilledButton.styleFrom(
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: Dimens.borderRadiusM,
                     ),
-                    child: Text(S.of(context).buttonSaveLabel),
                   ),
+                  child: Text(S.of(context).buttonSaveLabel),
                 ),
               ),
-            ],
-          ),
-          body: BlocBuilder<EditMealBloc, EditMealState>(
-            bloc: _editMealBloc,
-            builder: (BuildContext context, EditMealState state) {
-              if (state is EditMealLoadingState) {
-                return _getLoadingContent();
-              } else if (state is EditMealLoadedState) {
-                if (!_formModeHydrated) {
-                  _formMode = state.formMode;
-                  _formModeHydrated = true;
-                }
-                return _getLoadedContent(usesKj);
+            ),
+          ],
+        ),
+        body: BlocBuilder<EditMealBloc, EditMealState>(
+          bloc: _editMealBloc,
+          builder: (BuildContext context, EditMealState state) {
+            if (state is EditMealLoadingState) {
+              return _getLoadingContent();
+            } else if (state is EditMealLoadedState) {
+              if (!_formModeHydrated) {
+                _formMode = state.formMode;
+                _formModeHydrated = true;
               }
-              return const SizedBox.shrink();
-            },
-          ),
+              return _getLoadedContent(usesKj);
+            }
+            return const SizedBox.shrink();
+          },
         ),
       ),
     );
@@ -364,8 +364,13 @@ class _EditMealScreenState extends State<EditMealScreen> {
         children: children,
       ),
     );
+    final topInset =
+        MediaQuery.paddingOf(context).top +
+        MediaQuery.textScalerOf(context).scale(kToolbarHeight) +
+        12;
+    final bottomInset = MediaQuery.paddingOf(context).bottom + 16;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(16, topInset, 16, bottomInset),
       children: [
         if (_mealEntity.source == MealSourceEntity.custom) ...[
           Semantics(
@@ -712,38 +717,51 @@ class _EditMealScreenState extends State<EditMealScreen> {
     final valid = amount != null && amount.isFinite && amount > 0;
     final factor = factorTo100gFromBase(_basisText);
     final metricUnit = selectedUnit == 'ml' ? s.milliliterUnit : s.gramUnit;
+    final theme = Theme.of(context);
+    final palette = theme.brightness == Brightness.dark
+        ? AppPalette.dark
+        : AppPalette.light;
+    final accent = theme.colorScheme.primary;
+    final highlighted = valid && factor != 1;
     return Semantics(
       identifier: 'edit-meal-normalized-preview',
       container: true,
-      child: AppCard(
-        variant: AppCardVariant.filled,
-        color: valid && factor != 1
-            ? Theme.of(context).colorScheme.primaryContainer
-            : null,
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 4,
-          children: [
-            Text(
-              '${s.loggingNutritionPer100(metricUnit)}${valid && factor != 1 ? "  ×${factor.toStringAsFixed(2)}" : ""}',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            if (valid)
-              Wrap(
-                spacing: 16,
-                runSpacing: 4,
-                children: [
-                  for (final (controller, label, unit) in fields)
-                    Text(
-                      '$label ${((double.tryParse(controller.text) ?? 0) * factor).toStringAsFixed(1)} $unit',
-                      style: const TextStyle(fontFeatures: kTabularFigures),
-                    ),
-                ],
-              )
-            else
-              Text(s.labelScanValuesError),
-          ],
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: highlighted
+              ? accent.withValues(alpha: 0.12)
+              : palette.surfaceSubtle,
+          borderRadius: Dimens.borderRadiusL,
+          border: highlighted
+              ? Border.all(color: accent.withValues(alpha: 0.35))
+              : null,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Text(
+                '${s.loggingNutritionPer100(metricUnit)}${highlighted ? "  ×${factor.toStringAsFixed(2)}" : ""}',
+                style: theme.textTheme.titleSmall,
+              ),
+              if (valid)
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 4,
+                  children: [
+                    for (final (controller, label, unit) in fields)
+                      Text(
+                        '$label ${((double.tryParse(controller.text) ?? 0) * factor).toStringAsFixed(1)} $unit',
+                        style: const TextStyle(fontFeatures: kTabularFigures),
+                      ),
+                  ],
+                )
+              else
+                Text(s.labelScanValuesError),
+            ],
+          ),
         ),
       ),
     );

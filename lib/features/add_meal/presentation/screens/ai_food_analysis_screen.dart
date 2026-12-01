@@ -1,5 +1,6 @@
 import 'package:opennutritracker/features/meal_detail/util/food_entry_preferences.dart';
 import 'package:opennutritracker/features/meal_detail/util/meal_quantity_converter.dart';
+import 'package:opennutritracker/features/meal_detail/util/portion_display.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/features/add_meal/presentation/voice/voice_input_button.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_type_selector.dart';
@@ -553,7 +554,12 @@ class _AiFoodAnalysisScreenState extends State<AiFoodAnalysisScreen> {
         body: SafeArea(
           child: ListView(
             controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(16, kToolbarHeight + 12, 16, 16),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              kToolbarHeight + 12,
+              16,
+              _rows.isNotEmpty ? 96 : 16,
+            ),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [
               Semantics(
@@ -1008,12 +1014,16 @@ class _FoodRow {
   void changeUnit(String selected) {
     if (selected == 'serving' && isPortionUnit(unit)) return;
     final base = baseQuantity;
-    unit =
-        selected == 'serving' &&
-            meal.scalableServingQuantity == null &&
-            meal.portions.isEmpty
-        ? defaultServingUnit
-        : selected;
+    if (selected == 'serving') {
+      final index = defaultPortionIndex(meal);
+      unit = index != null
+          ? portionUnit(index)
+          : meal.scalableServingQuantity != null
+          ? 'serving'
+          : defaultServingUnit;
+    } else {
+      unit = selected;
+    }
     if (base != null) {
       setAmount(base / convertQuantityToBaseUnit(1, unit, meal));
     }

@@ -1481,6 +1481,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
       day: _day,
       type: _mealType.getIntakeType(),
       usesImperialUnits: usesImperialUnits,
+      detailLogTray: _logTray,
     );
     if (!mounted || item == null) return;
     // No snackbar: the count on the log button is the confirmation, and a

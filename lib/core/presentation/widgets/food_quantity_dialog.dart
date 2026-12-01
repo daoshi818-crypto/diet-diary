@@ -377,19 +377,28 @@ class _FoodQuantityDialogState extends State<FoodQuantityDialog> {
                       )
                     : logTrayAmountLabel(context, amount ?? 0, _unit, meal),
               ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(24),
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+              if (isPortionUnit(_unit) || _unit == 'oz' || _unit == 'fl.oz')
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(24),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.primary.withValues(alpha: 0.12),
                   ),
-                  child: Text(s.foodQuantityEquivalent(equivalent)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      s.foodQuantityEquivalent(equivalent),
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 12),

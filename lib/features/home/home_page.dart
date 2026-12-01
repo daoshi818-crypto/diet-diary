@@ -216,8 +216,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     weightChangeKg: weightChangeKg,
                     bodyWeightUnit: bodyWeightUnit,
                   );
-                  if (constraints.maxWidth < 320 ||
-                      MediaQuery.textScalerOf(context).scale(14) > 19) {
+                  if (constraints.maxWidth < 250 ||
+                      MediaQuery.textScalerOf(context).scale(14) > 23) {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [

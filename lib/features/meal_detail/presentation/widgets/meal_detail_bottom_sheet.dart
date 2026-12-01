@@ -1,6 +1,8 @@
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_type_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -182,11 +184,11 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   };
 
   List<double> get _presets => switch (widget.selectedUnit) {
-    'oz' || 'fl.oz' => const [1, 2, 4, 8, 12],
+    'oz' || 'fl.oz' => const [1, 2, 4, 8],
     _ => switch (_mode) {
-      'serving' => const [0.5, 1, 1.5, 2, 3, 4],
-      'ml' => const [150, 250, 300, 380, 500],
-      _ => const [30, 50, 100, 150, 200],
+      'serving' => const [0.5, 1, 2, 3],
+      'ml' => const [150, 250, 500],
+      _ => const [50, 100, 200],
     },
   };
 
@@ -480,26 +482,16 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
         if (!missing) ...[
           Semantics(
             identifier: 'meal-detail-unit',
-            child: SegmentedButton<String>(
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(
-                  value: 'serving',
-                  label: Text(s.foodPortionMode, maxLines: 2),
-                ),
-                ButtonSegment(
-                  value: 'g',
-                  label: Text(s.foodMassMode, maxLines: 2),
-                ),
-                ButtonSegment(
-                  value: 'ml',
-                  label: Text(s.foodVolumeMode, maxLines: 2),
-                ),
+            container: true,
+            child: _UnitModeSwitcher(
+              selectedMode: _mode,
+              disabled: _submitting,
+              modes: [
+                ('serving', s.foodPortionMode),
+                ('g', s.foodMassMode),
+                ('ml', s.foodVolumeMode),
               ],
-              selected: {_mode},
-              onSelectionChanged: _submitting
-                  ? null
-                  : (selection) => _changeMode(selection.single),
+              onChanged: _changeMode,
             ),
           ),
           if (_mode == 'serving') ...[
@@ -630,27 +622,57 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
               ),
             ],
           ),
-          Wrap(
-            spacing: 6,
-            children: [
-              for (final preset in _presets)
-                Semantics(
-                  identifier:
-                      'meal-detail-preset-${_formatQuantity(preset).replaceAll('.', '-')}',
-                  child: ChoiceChip(
-                    label: Text(
-                      _mode == 'serving'
-                          ? _formatQuantity(preset)
-                          : '${_formatQuantity(preset)} ${_displayUnit(s, widget.selectedUnit)}',
+          Builder(
+            builder: (context) {
+              final theme = Theme.of(context);
+              final palette = theme.brightness == Brightness.dark
+                  ? AppPalette.dark
+                  : AppPalette.light;
+              final accent = theme.colorScheme.primary;
+              return Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final preset in _presets)
+                    Builder(
+                      builder: (context) {
+                        final selected = quantity == preset;
+                        return Semantics(
+                          identifier:
+                              'meal-detail-preset-${_formatQuantity(preset).replaceAll('.', '-')}',
+                          child: ChoiceChip(
+                            visualDensity: VisualDensity.compact,
+                            backgroundColor: palette.surface,
+                            selectedColor: accent.withValues(alpha: 0.16),
+                            side: BorderSide(
+                              color: selected ? accent : palette.border,
+                            ),
+                            labelStyle: theme.textTheme.labelMedium?.copyWith(
+                              color: selected ? accent : palette.textStrong,
+                              fontWeight: selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                            ),
+                            label: Text(
+                              _mode == 'serving'
+                                  ? _formatQuantity(preset)
+                                  : '${_formatQuantity(preset)} ${_displayUnit(s, widget.selectedUnit)}',
+                            ),
+                            selected: selected,
+                            showCheckmark: false,
+                            onSelected: _submitting
+                                ? null
+                                : (_) => _applyQuantity(
+                                    preset,
+                                    widget.selectedUnit,
+                                  ),
+                          ),
+                        );
+                      },
                     ),
-                    selected: quantity == preset,
-                    showCheckmark: false,
-                    onSelected: _submitting
-                        ? null
-                        : (_) => _applyQuantity(preset, widget.selectedUnit),
-                  ),
-                ),
-            ],
+                ],
+              );
+            },
           ),
           if (_mode != 'serving' &&
               canManagePortions &&
@@ -690,15 +712,18 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
             : null,
         style: FilledButton.styleFrom(
           minimumSize: const Size.fromHeight(52),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
         ),
         icon: Icon(
           widget.onSelectionConfirmed != null
               ? Icons.check_rounded
               : Icons.add_rounded,
         ),
-        label: Text(
+        label: AutoSizeText(
           widget.confirmLabel ?? (_addsToList ? s.addToListLabel : s.addLabel),
+          maxLines: 1,
+          minFontSize: 10,
+          overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
         ),
       ),
@@ -715,6 +740,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
               Row(
                 children: [
                   Expanded(
+                    flex: 2,
                     child: Semantics(
                       identifier: 'food-quantity-full-details',
                       container: true,
@@ -722,15 +748,25 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                         onPressed: _submitting
                             ? null
                             : () => openDetails(_intakeType),
-                        child: Text(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 14,
+                          ),
+                        ),
+                        child: AutoSizeText(
                           s.foodQuantityFullDetails,
+                          maxLines: 1,
+                          minFontSize: 10,
+                          overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
                         ),
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Expanded(child: addAction),
+                  Expanded(flex: 3, child: addAction),
                 ],
               )
             else
@@ -1022,4 +1058,89 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
         ),
       ),
   ];
+}
+
+class _UnitModeSwitcher extends StatelessWidget {
+  final String selectedMode;
+  final bool disabled;
+  final List<(String, String)> modes;
+  final ValueChanged<String> onChanged;
+
+  const _UnitModeSwitcher({
+    required this.selectedMode,
+    required this.disabled,
+    required this.modes,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = theme.brightness == Brightness.dark
+        ? AppPalette.dark
+        : AppPalette.light;
+    final accent = theme.colorScheme.primary;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette.surfaceMuted,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: palette.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          children: [
+            for (final (value, label) in modes)
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: selectedMode == value,
+                  child: Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: disabled ? null : () => onChanged(value),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 8,
+                        ),
+                        decoration: selectedMode == value
+                            ? BoxDecoration(
+                                color: accent,
+                                borderRadius: BorderRadius.circular(12),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: accent.withValues(alpha: 0.28),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              )
+                            : null,
+                        child: Text(
+                          label,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: selectedMode == value
+                                ? theme.colorScheme.onPrimary
+                                : palette.textStrong,
+                            fontWeight: selectedMode == value
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

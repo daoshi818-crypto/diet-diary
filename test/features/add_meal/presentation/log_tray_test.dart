@@ -456,9 +456,9 @@ Future<void> _tapPlus(
 
 Future<void> _confirmAmount(WidgetTester tester) async {
   if (find.byType(FoodQuantityDialog).evaluate().isNotEmpty) {
-    final confirm = find.widgetWithText(
-      FilledButton,
-      l10nEn.loggingConfirmAmount,
+    final confirm = find.descendant(
+      of: find.bySemanticsIdentifier('meal-detail-add'),
+      matching: find.byType(FilledButton),
     );
     final button = tester.widget<FilledButton>(confirm);
     if (button.onPressed != null) {
@@ -718,7 +718,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(
           find.descendant(
-            of: find.byType(SegmentedButton<String>),
+            of: find.bySemanticsIdentifier('meal-detail-unit'),
             matching: find.text('克重'),
           ),
         );
@@ -1961,7 +1961,10 @@ void main() {
         expect(pushed, isEmpty);
         expect(find.byType(FoodQuantityDialog), findsOneWidget);
         final confirm = tester.widget<FilledButton>(
-          find.widgetWithText(FilledButton, l10nEn.loggingConfirmAmount),
+          find.descendant(
+            of: find.bySemanticsIdentifier('meal-detail-add'),
+            matching: find.byType(FilledButton),
+          ),
         );
         expect(confirm.onPressed, isNull);
         expect(_logButton(), findsNothing);

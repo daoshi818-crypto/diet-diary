@@ -224,7 +224,7 @@
   "customMealFormAdvancedHelp": "设置份量和每 100 克/毫升的数值以进行精确换算。",
   "customMealFormModeLabel": "表单视图",
   "customMealFormSimple": "简单",
-  "customMealFormSimpleHelp": "输入一份的总量。",
+  "customMealFormSimpleHelp": "默认按每 100 克或 100 毫升填写，也可按包装标签修改计算基准；保存时会自动折算为每 100 克/毫升入库。",
   "customMealFormSimpleFieldHelper": "每份 {unit}",
   "@customMealFormSimpleFieldHelper": {
     "placeholders": {
@@ -1723,5 +1723,84 @@
   "foodTrayCollapse": "收起",
   "foodTrayShortTitle": "待添加清单",
   "foodTrayRecord": "记录",
-  "foodTrayViewAll": "查看全部 {count} 项"
+  "foodTrayViewAll": "查看全部 {count} 项",
+  "foodQuantityFullDetails": "完整详情",
+  "foodQuantityConfirmToList": "确认并加入清单",
+  "foodQuantityEquivalent": "折合 {amount}",
+  "@foodQuantityEquivalent": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "foodQuantityPortionSummary": "{count} × {portion}（{amount}）",
+  "@foodQuantityPortionSummary": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "portion": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "foodAddCustomPortionLabel": "增加单位",
+  "foodSaveCurrentAsPortion": "存为常用份量",
+  "foodIncreaseQuantity": "增加数量",
+  "foodDecreaseQuantity": "减少数量",
+  "foodEditNutritionAndUnits": "改营养/单位",
+  "homeLoggedPortionAmount": "{count} × {portion} · {amount}",
+  "@homeLoggedPortionAmount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "portion": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWeightChange": "较上次称重变化：{change}",
+  "@homeWeightChange": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      }
+    }
+  },
+  "aiFoodRecognitionTitle": "AI 食物识别",
+  "aiFoodTextVoiceMode": "描述 / 语音",
+  "aiFoodSelectionTotal": "已选 {count} 项 · {energy}",
+  "@aiFoodSelectionTotal": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "energy": {
+        "type": "String"
+      }
+    }
+  },
+  "shareFoodLabel": "分享食物",
+  "removeIngredientLabel": "移除食材",
+  "calendarPreviousMonthLabel": "上个月",
+  "calendarNextMonthLabel": "下个月",
+  "addToSectionLabel": "添加到{section}",
+  "@addToSectionLabel": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "hourShortLabel": "小时",
+  "voiceInputStartTooltip": "语音描述餐食",
+  "voiceInputStopTooltip": "停止录音"
 }

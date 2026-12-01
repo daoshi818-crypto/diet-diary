@@ -1,4 +1,5 @@
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_portion_entity.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_macro_nutrients.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -161,24 +162,44 @@ void main() {
     await tester.pumpAndSettle();
     final field = find.byType(TextFormField);
     expect(tester.widget<TextFormField>(field).controller!.text, '100');
-    final units = tester.widget<SegmentedButton<String>>(
-      find.byType(SegmentedButton<String>),
-    );
-    expect(units.selected, {'g'});
     Finder unit(String value) => find.descendant(
       of: find.bySemanticsIdentifier('meal-detail-unit'),
       matching: find.text(value),
     );
+    bool isUnitSelected(String value) {
+      final semantics = tester.widget<Semantics>(
+        find
+            .ancestor(
+              of: unit(value),
+              matching: find.byWidgetPredicate(
+                (w) => w is Semantics && w.properties.selected != null,
+              ),
+            )
+            .first,
+      );
+      return semantics.properties.selected == true;
+    }
+
+    expect(isUnitSelected('Weight'), isTrue);
+    expect(find.bySemanticsIdentifier('meal-detail-preset-50'), findsOneWidget);
+    expect(
+      find.bySemanticsIdentifier('meal-detail-preset-100'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsIdentifier('meal-detail-preset-200'),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsIdentifier('meal-detail-preset-30'), findsNothing);
+    expect(find.textContaining('Equivalent to'), findsNothing);
     await tester.tap(unit('Volume'));
     await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<SegmentedButton<String>>(find.byType(SegmentedButton<String>))
-          .selected,
-      {'ml'},
-    );
+    expect(isUnitSelected('Volume'), isTrue);
+    expect(find.textContaining('Equivalent to'), findsNothing);
     await tester.tap(unit('Portion'));
     await tester.pumpAndSettle();
+    expect(isUnitSelected('Portion'), isTrue);
+    expect(find.textContaining('Equivalent to'), findsOneWidget);
     final specification = find.bySemanticsIdentifier('meal-detail-portion');
     await tester.ensureVisible(specification);
     await tester.tap(specification);
@@ -204,6 +225,63 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('weight=120.0'), findsOneWidget);
   });
+
+  testWidgets(
+    'quick sheet with detailLogTray shows full-details button and hides equivalent pill in gram mode',
+    (tester) async {
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          create: (_) => EnergyUnitProvider(),
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: const [
+              S.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+            ],
+            supportedLocales: S.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showFoodQuantitySheet(
+                    context: context,
+                    meal: _meal,
+                    day: DateTime(2026, 11, 21),
+                    type: IntakeTypeEntity.lunch,
+                    usesImperialUnits: false,
+                    detailLogTray: LogTray(
+                      defaultIntakeType: IntakeTypeEntity.lunch,
+                    ),
+                  ),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsIdentifier('food-quantity-full-details'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('折合'), findsNothing);
+      expect(
+        find.bySemanticsIdentifier('meal-detail-preset-50'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsIdentifier('meal-detail-preset-100'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsIdentifier('meal-detail-preset-200'),
+        findsOneWidget,
+      );
+    },
+  );
 
   for (final size in [const Size(375, 667), const Size(812, 375)]) {
     for (final dark in [false, true]) {

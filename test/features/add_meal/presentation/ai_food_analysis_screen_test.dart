@@ -295,7 +295,7 @@ void main() {
     await _see(tester, 'ai-food-check-1');
     await tester.tap(_id('ai-food-check-1'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('2 selected'), findsOneWidget);
+    expect(find.textContaining('已选 2 项'), findsOneWidget);
     expect(_id('bulk-add-submit'), findsOneWidget);
     await tester.tap(_id('ai-food-add'));
     await tester.pumpAndSettle();

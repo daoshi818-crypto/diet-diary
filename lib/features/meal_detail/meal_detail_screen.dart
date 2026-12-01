@@ -1,3 +1,4 @@
+import 'package:opennutritracker/core/presentation/widgets/ambient_canvas.dart';
 import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
 import 'package:opennutritracker/features/meal_detail/util/food_entry_preferences.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
@@ -234,121 +235,121 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = Theme.of(context).brightness == Brightness.dark
-        ? AppPalette.dark
-        : AppPalette.light;
+    final accent = Theme.of(context).colorScheme.primary;
     return BlocListener<MealDetailBloc, MealDetailState>(
       bloc: _mealDetailBloc,
       listenWhen: (prev, curr) =>
           curr.hydratedMeal != null && curr.hydratedMeal != prev.hydratedMeal,
       listener: (context, state) => _onMealHydrated(state.hydratedMeal!),
-      child: Scaffold(
-        backgroundColor: palette.canvas,
-        appBar: AppBar(
+      child: AmbientCanvas(
+        child: Scaffold(
           backgroundColor: Colors.transparent,
-          surfaceTintColor: Colors.transparent,
-          flexibleSpace: const GlassSurface(
-            intensity: GlassIntensity.subtle,
-            borderRadius: BorderRadius.zero,
-            showShadow: false,
-            child: SizedBox.expand(),
-          ),
-          title: Text(
-            S.of(context).loggingChooseAmount,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          actions: [
-            FavouriteToggleButton(
-              meal: meal,
-              semanticsIdentifier: 'meal-detail-favourite',
+          extendBodyBehindAppBar: true,
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            flexibleSpace: const GlassSurface(
+              intensity: GlassIntensity.subtle,
+              borderRadius: BorderRadius.zero,
+              showShadow: false,
+              child: SizedBox.expand(),
             ),
-            Semantics(
-              identifier: 'meal-detail-edit',
-              child: TextButton.icon(
-                icon: const Icon(Icons.edit_rounded),
-                label: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: MediaQuery.sizeOf(context).width * .30,
+            title: Text(
+              S.of(context).loggingChooseAmount,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            actions: [
+              FavouriteToggleButton(
+                meal: meal,
+                semanticsIdentifier: 'meal-detail-favourite',
+              ),
+              Semantics(
+                identifier: 'meal-detail-edit',
+                child: TextButton.icon(
+                  icon: const Icon(Icons.edit_rounded),
+                  label: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.sizeOf(context).width * .30,
+                    ),
+                    child: Text(
+                      S.of(context).foodEditNutritionAndUnits,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                  child: Text(
-                    S.of(context).foodEditNutritionAndUnits,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                  style: TextButton.styleFrom(
+                    shape: const StadiumBorder(),
+                    backgroundColor: accent.withValues(alpha: 0.12),
+                    foregroundColor: accent,
                   ),
-                ),
-                style: TextButton.styleFrom(
-                  shape: const StadiumBorder(),
-                  backgroundColor: Theme.of(
-                    context,
-                  ).colorScheme.primaryContainer,
-                ),
-                onPressed: () => Navigator.of(context).pushNamed(
-                  NavigationOptions.editMealRoute,
-                  arguments: EditMealScreenArguments(
-                    _day,
-                    meal,
-                    intakeTypeEntity,
-                    _usesImperialUnits,
-                    logTray: _logTray,
+                  onPressed: () => Navigator.of(context).pushNamed(
+                    NavigationOptions.editMealRoute,
+                    arguments: EditMealScreenArguments(
+                      _day,
+                      meal,
+                      intakeTypeEntity,
+                      _usesImperialUnits,
+                      logTray: _logTray,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
-        ),
-        body: BlocBuilder<MealDetailBloc, MealDetailState>(
-          bloc: _mealDetailBloc,
-          builder: (context, state) => MealDetailBottomSheet(
-            product: meal,
-            day: _day,
-            intakeTypeEntity: intakeTypeEntity,
-            selectedUnit: state.selectedUnit,
-            usesImperialUnits: _usesImperialUnits,
-            mealDetailBloc: _mealDetailBloc,
-            quantityTextController: quantityTextController,
-            onCustomPortionsChanged: FoodEntryPreferences.current == null
-                ? null
-                : (updated) {
-                    setState(() => meal = updated);
-                    return meal;
-                  },
-            onMealTypeChanged: (type) => intakeTypeEntity = type,
-            onQuantityOrUnitChanged: onQuantityOrUnitChanged,
-            logTray: _logTray,
-            layoutBuilder: (context, editor, actions) => LayoutBuilder(
-              builder: (context, constraints) {
-                final compact = constraints.maxHeight < 400;
-                final content = _getLoadedContent(
-                  context,
-                  state,
-                  editor,
-                  compact
-                      ? GlassSurface(
-                          intensity: GlassIntensity.regular,
-                          child: actions,
-                        )
-                      : null,
-                );
-                return Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 720),
-                    child: Column(
-                      children: [
-                        Expanded(child: content),
-                        if (!compact)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                            child: GlassSurface(
-                              intensity: GlassIntensity.regular,
-                              child: actions,
+            ],
+          ),
+          body: BlocBuilder<MealDetailBloc, MealDetailState>(
+            bloc: _mealDetailBloc,
+            builder: (context, state) => MealDetailBottomSheet(
+              product: meal,
+              day: _day,
+              intakeTypeEntity: intakeTypeEntity,
+              selectedUnit: state.selectedUnit,
+              usesImperialUnits: _usesImperialUnits,
+              mealDetailBloc: _mealDetailBloc,
+              quantityTextController: quantityTextController,
+              onCustomPortionsChanged: FoodEntryPreferences.current == null
+                  ? null
+                  : (updated) {
+                      setState(() => meal = updated);
+                      return meal;
+                    },
+              onMealTypeChanged: (type) => intakeTypeEntity = type,
+              onQuantityOrUnitChanged: onQuantityOrUnitChanged,
+              logTray: _logTray,
+              layoutBuilder: (context, editor, actions) => LayoutBuilder(
+                builder: (context, constraints) {
+                  final compact = constraints.maxHeight < 400;
+                  final content = _getLoadedContent(
+                    context,
+                    state,
+                    editor,
+                    compact
+                        ? GlassSurface(
+                            intensity: GlassIntensity.regular,
+                            child: actions,
+                          )
+                        : null,
+                  );
+                  return Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 720),
+                      child: Column(
+                        children: [
+                          Expanded(child: content),
+                          if (!compact)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                              child: GlassSurface(
+                                intensity: GlassIntensity.regular,
+                                child: actions,
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -379,7 +380,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.fromLTRB(
         16,
-        16,
+        MediaQuery.paddingOf(context).top + kToolbarHeight + 16,
         16,
         24 + MediaQuery.paddingOf(context).bottom,
       ),

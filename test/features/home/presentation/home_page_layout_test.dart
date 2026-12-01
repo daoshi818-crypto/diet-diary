@@ -14,6 +14,8 @@ import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/presentation/main_screen.dart';
+import 'package:opennutritracker/core/presentation/widgets/activity_vertial_list.dart';
+import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
@@ -472,7 +474,7 @@ void main() {
             final weightCard = tester.getRect(find.byType(QuickWeightWidget));
             expect(hero.bottom, lessThanOrEqualTo(waterCard.top));
             expect(hero.bottom, lessThanOrEqualTo(weightCard.top));
-            if (scale == 1 && size.width >= 352) {
+            if (scale == 1 && size.width >= 320) {
               expect(waterCard.right, lessThanOrEqualTo(weightCard.left));
               expect(waterCard.top, weightCard.top);
               expect(waterCard.size, weightCard.size);
@@ -551,4 +553,79 @@ void main() {
       }
     }
   }
+
+  testWidgets(
+    '350dp width keeps water and weight side by side and wraps activity in outlined AppCard',
+    (tester) async {
+      home.showActivity = true;
+      tester.view.physicalSize = const Size(350, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          create: (_) => EnergyUnitProvider(),
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: const [
+              S.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: S.supportedLocales,
+            theme: buildAppTheme(AppPalette.light),
+            home: const Scaffold(body: HomePage()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final waterCard = tester.getRect(find.byType(QuickWaterWidget));
+      final weightCard = tester.getRect(find.byType(QuickWeightWidget));
+      expect(waterCard.top, weightCard.top);
+      expect(waterCard.right, lessThanOrEqualTo(weightCard.left));
+      expect(waterCard.size, weightCard.size);
+
+      final activitySection = find.byType(ActivityVerticalList);
+      await tester.scrollUntilVisible(
+        activitySection,
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      final outlinedCard = find.descendant(
+        of: activitySection,
+        matching: find.byWidgetPredicate(
+          (w) => w is AppCard && w.variant == AppCardVariant.outlined,
+        ),
+      );
+      expect(outlinedCard, findsOneWidget);
+      expect(
+        find.descendant(
+          of: activitySection,
+          matching: find.bySemanticsIdentifier('activity-section-add'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  test(
+    'appBarTheme sets statusBarIconBrightness for light and dark themes',
+    () {
+      expect(
+        buildAppTheme(
+          AppPalette.light,
+        ).appBarTheme.systemOverlayStyle?.statusBarIconBrightness,
+        Brightness.dark,
+      );
+      expect(
+        buildAppTheme(
+          AppPalette.dark,
+        ).appBarTheme.systemOverlayStyle?.statusBarIconBrightness,
+        Brightness.light,
+      );
+    },
+  );
 }

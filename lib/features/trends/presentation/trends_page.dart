@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/main_tab_scroll_inset.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -64,7 +65,7 @@ class _TrendsView extends StatelessWidget {
         return ListView(
           padding: EdgeInsets.fromLTRB(
             Dimens.spacing16,
-            Dimens.spacing8,
+            MainTabScrollInset.topOf(context, fallback: Dimens.spacing8),
             Dimens.spacing16,
             Dimens.spacing24 + MediaQuery.paddingOf(context).bottom,
           ),

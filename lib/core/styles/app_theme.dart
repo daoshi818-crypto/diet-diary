@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 
@@ -76,6 +77,17 @@ ThemeData buildAppTheme(AppPalette p) {
       scrolledUnderElevation: 0,
       centerTitle: false,
       titleTextStyle: text.headlineSmall,
+      systemOverlayStyle: p.brightness == Brightness.light
+          ? SystemUiOverlayStyle.dark.copyWith(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: Brightness.dark,
+              statusBarBrightness: Brightness.light,
+            )
+          : SystemUiOverlayStyle.light.copyWith(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: Brightness.light,
+              statusBarBrightness: Brightness.dark,
+            ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: p.surface,
@@ -168,17 +180,23 @@ ThemeData buildAppTheme(AppPalette p) {
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith(
-          (states) =>
-              states.contains(WidgetState.selected) ? scheme.primary : null,
+          (states) => states.contains(WidgetState.selected)
+              ? scheme.primary
+              : p.surfaceSubtle,
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
-          (states) =>
-              states.contains(WidgetState.selected) ? scheme.onPrimary : null,
+          (states) => states.contains(WidgetState.selected)
+              ? scheme.onPrimary
+              : states.contains(WidgetState.disabled)
+              ? p.textMuted
+              : p.textStrong,
         ),
         iconColor: WidgetStateProperty.resolveWith(
-          (states) =>
-              states.contains(WidgetState.selected) ? scheme.onPrimary : null,
+          (states) => states.contains(WidgetState.selected)
+              ? scheme.onPrimary
+              : p.textMuted,
         ),
+        side: WidgetStatePropertyAll(BorderSide(color: p.border, width: 1.2)),
       ),
     ),
     listTileTheme: const ListTileThemeData(

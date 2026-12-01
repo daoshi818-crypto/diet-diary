@@ -7,7 +7,6 @@ import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/app_theme.dart';
-import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_display_format.dart';
@@ -57,48 +56,62 @@ class QuickWeightWidget extends StatelessWidget {
               '${formatProfileWeight(usesPounds ? UnitCalc.kgToLbs(delta.abs()) : delta.abs())} '
               '${usesPounds ? s.lbsLabel : s.kgLabel}';
 
+    final accent = Theme.of(context).colorScheme.primary;
     return Semantics(
       identifier: 'home-weight-chip',
       child: AppCard(
         variant: AppCardVariant.outlined,
         borderRadius: 20,
         onTap: () => _showWeightDialog(context),
-        padding: const EdgeInsets.all(Dimens.spacing12),
-        child: Row(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              Icons.monitor_weight_outlined,
-              size: 18,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(width: Dimens.spacing8),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(s.weightLabel, style: textTheme.labelMedium),
-                  Text(
-                    displayStr,
-                    style: textTheme.labelLarge?.copyWith(
-                      color: palette.textStrong,
+            Row(
+              children: [
+                Icon(Icons.monitor_weight_outlined, size: 15, color: accent),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    s.weightLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelMedium?.copyWith(
+                      color: accent,
                       fontWeight: FontWeight.w700,
-                      fontFeatures: kTabularFigures,
                     ),
                   ),
-                  if (change != null)
-                    Text(
-                      change,
-                      semanticsLabel: s.homeWeightChange(change),
-                      style: textTheme.bodySmall?.copyWith(
-                        color: palette.textMuted,
-                        fontFeatures: kTabularFigures,
-                      ),
-                    ),
-                ],
+                ),
+                const SizedBox(width: 4),
+                Icon(Icons.edit_outlined, size: 14, color: palette.textMuted),
+              ],
+            ),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                displayStr,
+                maxLines: 1,
+                style: textTheme.labelLarge?.copyWith(
+                  color: palette.textStrong,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: kTabularFigures,
+                ),
               ),
             ),
-            Icon(Icons.edit_outlined, size: 15, color: palette.textMuted),
+            if (change != null)
+              Text(
+                change,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                semanticsLabel: s.homeWeightChange(change),
+                style: textTheme.bodySmall?.copyWith(
+                  color: palette.textMuted,
+                  fontFeatures: kTabularFigures,
+                ),
+              ),
           ],
         ),
       ),

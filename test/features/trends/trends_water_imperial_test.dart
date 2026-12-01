@@ -8,6 +8,8 @@ import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
+import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/main_tab_scroll_inset.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
@@ -134,5 +136,41 @@ void main() {
 
     final chart = _waterChart(tester, _todayMl.toDouble());
     expect(chart.data.extraLinesData.horizontalLines.single.y, _goalMl);
+  });
+
+  testWidgets('streak card clears MainTabScrollInset top padding', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    locator.registerSingleton<TrendsBloc>(
+      _SeededTrendsBloc(_loaded(imperial: false)),
+    );
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => EnergyUnitProvider(usesKilojoules: false),
+        child: const MaterialApp(
+          localizationsDelegates: [
+            S.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: S.supportedLocales,
+          home: MainTabScrollInset(
+            top: 100,
+            child: Scaffold(body: TrendsPage()),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final streakCard = find.ancestor(
+      of: find.text(l10nEn.trendsDayStreakLabel),
+      matching: find.byType(AppCard),
+    );
+    expect(streakCard, findsOneWidget);
+    expect(tester.getTopLeft(streakCard).dy, greaterThanOrEqualTo(100));
   });
 }
