@@ -1221,9 +1221,15 @@ void main() {
         LogTrayItem(meal: a, unit: 'g', amount: 50, amountLabel: ''),
       ]);
       expect(tray.length, 3);
+      expect(tray.totalCarbsGram, 40);
+      expect(tray.totalFatGram, 20);
+      expect(tray.totalProteinGram, 12);
       expect(tray.totalKcal, closeTo(300 + 100 + 100, 0.001));
 
       tray.removeAt(0);
+      expect(tray.totalCarbsGram, 25);
+      expect(tray.totalFatGram, 12.5);
+      expect(tray.totalProteinGram, 7.5);
       expect(tray.items.map((i) => i.meal.name), ['B', 'A']);
 
       // By identity: an equal-looking entry that was not named stays.
@@ -1435,6 +1441,8 @@ void main() {
         await _tapPlus(tester, 'Oats', confirm: false);
         await tester.tap(find.text(l10nEn.foodPortionMode));
         await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsIdentifier('food-add-custom-portion'));
+        await tester.pumpAndSettle();
         Finder field(String id) => find.descendant(
           of: find.bySemanticsIdentifier(id),
           matching: find.byType(TextFormField),
@@ -1450,7 +1458,7 @@ void main() {
         expect(getIt<FoodEntryPreferences>().customPortions(oats), {
           'My bowl': 120.0,
         });
-        expect(find.textContaining('My bowl'), findsOneWidget);
+        expect(find.textContaining('My bowl'), findsWidgets);
         final quantity = find.descendant(
           of: find.bySemanticsIdentifier('meal-detail-quantity'),
           matching: find.byType(TextFormField),
@@ -1468,7 +1476,7 @@ void main() {
         await _confirmAmount(tester);
 
         await _tapPlus(tester, 'Oats', confirm: false);
-        expect(find.textContaining('My bowl'), findsOneWidget);
+        expect(find.textContaining('My bowl'), findsWidgets);
         expect(tester.widget<TextFormField>(quantity).controller!.text, '1');
         expect(
           tester.widget<TextField>(input).decoration?.helperText,

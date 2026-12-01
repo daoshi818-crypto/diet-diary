@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
@@ -19,11 +21,13 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// write and silently displayed the dummy 80 kg fallback.
 class QuickWeightWidget extends StatelessWidget {
   final double weightKg;
+  final double? weightChangeKg;
   final BodyWeightUnit bodyWeightUnit;
 
   const QuickWeightWidget({
     super.key,
     required this.weightKg,
+    this.weightChangeKg,
     required this.bodyWeightUnit,
   });
 
@@ -40,51 +44,62 @@ class QuickWeightWidget extends StatelessWidget {
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final textTheme = Theme.of(context).textTheme;
 
+    final s = S.of(context);
+    final delta = weightChangeKg;
+    final usesPounds = bodyWeightUnit != BodyWeightUnit.kg;
+    final change = delta == null
+        ? null
+        : '${delta > 0
+                  ? '+'
+                  : delta < 0
+                  ? '−'
+                  : ''}'
+              '${formatProfileWeight(usesPounds ? UnitCalc.kgToLbs(delta.abs()) : delta.abs())} '
+              '${usesPounds ? s.lbsLabel : s.kgLabel}';
+
     return Semantics(
       identifier: 'home-weight-chip',
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: Dimens.borderRadiusM,
-        child: InkWell(
-          borderRadius: Dimens.borderRadiusM,
-          onTap: () => _showWeightDialog(context),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(
-              horizontal: Dimens.spacing12,
-              vertical: Dimens.spacing8,
+      child: AppCard(
+        variant: AppCardVariant.outlined,
+        borderRadius: 20,
+        onTap: () => _showWeightDialog(context),
+        padding: const EdgeInsets.all(Dimens.spacing12),
+        child: Row(
+          children: [
+            Icon(
+              Icons.monitor_weight_outlined,
+              size: 18,
+              color: Theme.of(context).colorScheme.primary,
             ),
-            decoration: BoxDecoration(
-              color: palette.surface,
-              borderRadius: Dimens.borderRadiusM,
-              border: Border.all(color: palette.border, width: Dimens.hairline),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.monitor_weight_rounded,
-                  size: 18,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: Dimens.spacing8),
-                Flexible(
-                  child: Text(
+            const SizedBox(width: Dimens.spacing8),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(s.weightLabel, style: textTheme.labelMedium),
+                  Text(
                     displayStr,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                     style: textTheme.labelLarge?.copyWith(
                       color: palette.textStrong,
                       fontWeight: FontWeight.w700,
                       fontFeatures: kTabularFigures,
                     ),
                   ),
-                ),
-                const SizedBox(width: Dimens.spacing4),
-                Icon(Icons.edit_rounded, size: 15, color: palette.textMuted),
-              ],
+                  if (change != null)
+                    Text(
+                      change,
+                      semanticsLabel: s.homeWeightChange(change),
+                      style: textTheme.bodySmall?.copyWith(
+                        color: palette.textMuted,
+                        fontFeatures: kTabularFigures,
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
+            Icon(Icons.edit_outlined, size: 15, color: palette.textMuted),
+          ],
         ),
       ),
     );

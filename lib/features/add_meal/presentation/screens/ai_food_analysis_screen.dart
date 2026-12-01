@@ -1,3 +1,12 @@
+import 'package:opennutritracker/features/meal_detail/util/food_entry_preferences.dart';
+import 'package:opennutritracker/features/meal_detail/util/meal_quantity_converter.dart';
+import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
+import 'package:opennutritracker/features/add_meal/presentation/voice/voice_input_button.dart';
+import 'package:opennutritracker/core/presentation/widgets/meal_type_selector.dart';
+import 'package:opennutritracker/core/presentation/widgets/food_quantity_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
+import 'package:opennutritracker/core/presentation/widgets/ambient_canvas.dart';
+import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -50,6 +59,8 @@ class _AiFoodAnalysisScreenState extends State<AiFoodAnalysisScreen> {
   final _scroll = ScrollController();
   final _rows = <_FoodRow>[];
   late BulkAddScreenArguments _args;
+  late IntakeTypeEntity _type;
+  final _voice = GlobalKey<VoiceInputButtonState>();
   bool _initialized = false;
   bool _busy = false;
   bool _adding = false;
@@ -67,6 +78,7 @@ class _AiFoodAnalysisScreenState extends State<AiFoodAnalysisScreen> {
     _initialized = true;
     _args =
         ModalRoute.of(context)!.settings.arguments as BulkAddScreenArguments;
+    _type = _args.intakeTypeEntity;
     _text.text = _args.initialText ?? '';
     _photoMode = _args.startWithPhoto;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -186,7 +198,8 @@ class _AiFoodAnalysisScreenState extends State<AiFoodAnalysisScreen> {
   }
 
   Future<void> _analyze({MealPhoto? photo}) async {
-    photo ??= _photo;
+    _voice.currentState?.cancel();
+    if (_photoMode) photo ??= _photo;
     if (_busy || (photo == null && _text.text.trim().isEmpty)) return;
     final selection = await locator<AiCredentialStorage>().readSelection();
     if (!mounted) return;
@@ -279,20 +292,50 @@ class _AiFoodAnalysisScreenState extends State<AiFoodAnalysisScreen> {
     }
   }
 
+  Iterable<_FoodRow> get _checked => _rows.where((row) => row.checked);
+
   List<LogTrayItem>? _items() {
-    if (_rows.isEmpty || _rows.any((r) => r.quantity == null)) {
+    if (_checked.isEmpty || _checked.any((row) => row.baseQuantity == null)) {
       setState(() => _error = S.of(context).aiFoodAmountError);
       return null;
     }
     return [
-      for (final row in _rows)
+      for (final row in _checked)
         LogTrayItem(
           meal: row.meal,
-          amount: row.quantity!,
-          unit: row.unit,
-          amountLabel: '${row.amount.text} ${row.unit}',
+          amount: row.baseQuantity!,
+          unit: storedUnit(row.unit),
+          selectionUnit: row.unit,
+          intakeType: _type,
+          amountLabel: logTrayAmountLabel(
+            context,
+            row.quantity!,
+            row.unit,
+            row.meal,
+          ),
         ),
     ];
+  }
+
+  Future<void> _refine(_FoodRow row) async {
+    final result = await showFoodQuantitySheet(
+      context: context,
+      meal: row.meal,
+      day: _args.day,
+      type: _type,
+      usesImperialUnits: _args.usesImperialUnits,
+      initialQuantity: (row.quantity ?? 0, row.unit),
+      allowMealTypeChange: false,
+      requireCompleteNutrition: false,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      row.meal = result.meal;
+      row.unit = result.selectionUnit ?? result.unit;
+      row.setAmount(
+        result.amount / convertQuantityToBaseUnit(1, row.unit, row.meal),
+      );
+    });
   }
 
   Future<void> _add() async {
@@ -309,7 +352,7 @@ class _AiFoodAnalysisScreenState extends State<AiFoodAnalysisScreen> {
         context,
         NavigationOptions.addMealRoute,
         arguments: AddMealScreenArguments(
-          AddMealExtension.fromIntakeTypeEntity(_args.intakeTypeEntity),
+          AddMealExtension.fromIntakeTypeEntity(_type),
           _args.day,
           initialItems: items,
         ),
@@ -325,7 +368,7 @@ class _AiFoodAnalysisScreenState extends State<AiFoodAnalysisScreen> {
       MaterialPageRoute(
         settings: RouteSettings(
           arguments: BulkAddScreenArguments(
-            _args.intakeTypeEntity,
+            _type,
             _args.day,
             _args.usesImperialUnits,
             initialText: _text.text.trim(),
@@ -346,12 +389,12 @@ class _AiFoodAnalysisScreenState extends State<AiFoodAnalysisScreen> {
       NavigationOptions.recipeBuilderRoute,
       arguments: RecipeBuilderArguments(
         initialIngredients: [
-          for (final item in items)
+          for (final row in _checked)
             RecipeIngredientEntity(
-              snapshotMeal: item.meal,
-              amount: item.amount,
-              unit: item.unit,
-              convertedAmountG: item.amount,
+              snapshotMeal: recordedPortion(row.meal, row.unit),
+              amount: row.quantity!,
+              unit: storedUnit(row.unit),
+              convertedAmountG: row.baseQuantity!,
             ),
         ],
       ),
@@ -369,7 +412,7 @@ class _AiFoodAnalysisScreenState extends State<AiFoodAnalysisScreen> {
               name: row.meal.name ?? '',
               brand: row.meal.brands ?? '',
               basisQuantity: 100,
-              basisUnit: row.unit,
+              basisUnit: row.meal.isLiquid ? 'ml' : 'g',
               energy: row.meal.nutriments.energyKcal100,
               protein: row.meal.nutriments.proteins100,
               fat: row.meal.nutriments.fat100,
@@ -434,7 +477,7 @@ class _AiFoodAnalysisScreenState extends State<AiFoodAnalysisScreen> {
     );
     if (selected == null || !mounted) return;
     setState(() {
-      row.meal = selected;
+      row.replaceMeal(selected);
       row.isEstimate = identical(selected, row.draft.meal);
       row.edited = false;
       row.saved = false;
@@ -451,7 +494,7 @@ class _AiFoodAnalysisScreenState extends State<AiFoodAnalysisScreen> {
     );
     if (result != null && mounted) {
       setState(() {
-        row.meal = result;
+        row.replaceMeal(result);
         row.edited = true;
         row.isEstimate = false;
         row.saved = false;
@@ -465,207 +508,311 @@ class _AiFoodAnalysisScreenState extends State<AiFoodAnalysisScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final connected = _summary?.enabled == true;
-    final hasPhoto = _image != null;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_photoMode ? s.aiFoodPhotoTitle : s.aiFoodTextTitle),
-        actions: [
-          Semantics(
-            identifier: 'ai-food-configure',
-            child: IconButton(
-              onPressed: _busy ? null : _configure,
-              tooltip: s.labelScanAiSettings,
-              icon: const Icon(Icons.settings_outlined),
-            ),
+    final hasPhoto = _photoMode && _image != null;
+    return AmbientCanvas(
+      child: Scaffold(
+        extendBodyBehindAppBar: true,
+        extendBody: true,
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          flexibleSpace: const GlassSurface(
+            intensity: GlassIntensity.subtle,
+            borderRadius: BorderRadius.zero,
+            showShadow: false,
+            child: SizedBox.expand(),
           ),
-        ],
-      ),
-      body: SafeArea(
-        child: ListView(
-          controller: _scroll,
-          padding: const EdgeInsets.all(16),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          children: [
-            if (_photoMode && !hasPhoto)
-              Container(
-                height: 136,
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: colors.outlineVariant),
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  Icons.photo_camera_outlined,
-                  size: 40,
-                  color: colors.primary,
+          title: Text(
+            s.aiFoodRecognitionTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          actions: [
+            SizedBox(
+              width: 100,
+              child: MealTypeSelector(
+                identifier: 'bulk-add-meal-type',
+                value: _type,
+                onChanged: _busy || _adding
+                    ? null
+                    : (type) => setState(() => _type = type),
+              ),
+            ),
+            Semantics(
+              identifier: 'ai-food-configure',
+              child: IconButton(
+                onPressed: _busy ? null : _configure,
+                tooltip: s.labelScanAiSettings,
+                icon: const Icon(Icons.settings_outlined),
+              ),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: ListView(
+            controller: _scroll,
+            padding: const EdgeInsets.fromLTRB(16, kToolbarHeight + 12, 16, 16),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            children: [
+              Semantics(
+                identifier: 'ai-food-mode',
+                child: SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(value: true, label: Text(s.aiFoodPhotoTitle)),
+                    ButtonSegment(
+                      value: false,
+                      label: Text(s.aiFoodTextVoiceMode),
+                    ),
+                  ],
+                  selected: {_photoMode},
+                  onSelectionChanged: _busy
+                      ? null
+                      : (mode) {
+                          _voice.currentState?.cancel();
+                          setState(() => _photoMode = mode.single);
+                        },
                 ),
               ),
-            if (hasPhoto)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: Image.memory(
-                        _image!,
-                        height: 180,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Semantics(
-                        identifier: 'ai-food-remove-photo',
-                        child: TextButton.icon(
-                          onPressed: _busy
-                              ? null
-                              : () {
-                                  setState(() {
-                                    _image = null;
-                                    _photo = null;
-                                    _photoMode = false;
-                                  });
-                                  _scroll.jumpTo(0);
-                                },
-                          icon: const Icon(Icons.close_rounded),
-                          label: Text(s.mealImageRemove),
+              const SizedBox(height: 12),
+              if (_photoMode && !hasPhoto)
+                Container(
+                  height: 136,
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: colors.outlineVariant),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.photo_camera_outlined,
+                    size: 40,
+                    color: colors.primary,
+                  ),
+                ),
+              if (hasPhoto)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: Image.memory(
+                          _image!,
+                          height: 180,
+                          fit: BoxFit.contain,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            if (!_photoMode || hasPhoto)
-              Semantics(
-                identifier: 'ai-food-description',
-                child: TextField(
-                  controller: _text,
-                  minLines: _photoMode ? 1 : 4,
-                  maxLines: _photoMode ? 2 : 4,
-                  enabled: !_busy,
-                  decoration: InputDecoration(
-                    labelText: _photoMode
-                        ? s.aiFoodPhotoNote
-                        : s.aiFoodDescriptionLabel,
-                    hintText: s.aiFoodDescriptionHint,
-                    filled: true,
-                    fillColor: colors.surfaceContainerLow,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    alignLabelWithHint: true,
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Semantics(
+                          identifier: 'ai-food-remove-photo',
+                          child: TextButton.icon(
+                            onPressed: _busy
+                                ? null
+                                : () {
+                                    setState(() {
+                                      _image = null;
+                                      _photo = null;
+                                      _photoMode = false;
+                                    });
+                                    _scroll.jumpTo(0);
+                                  },
+                            icon: const Icon(Icons.close_rounded),
+                            label: Text(s.mealImageRemove),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-            const SizedBox(height: 12),
-            if (_photoMode && !hasPhoto)
-              Semantics(
-                identifier: 'ai-food-pick-photo',
-                child: FilledButton.icon(
-                  onPressed: _busy ? null : _pickPhoto,
-                  icon: const Icon(Icons.photo_camera_outlined),
-                  label: Text(s.labelScanPick),
-                ),
-              )
-            else
-              Semantics(
-                identifier: 'ai-food-analyze',
-                child: FilledButton.icon(
-                  onPressed: _busy || !connected ? null : () => _analyze(),
-                  icon: const Icon(Icons.auto_awesome_outlined),
-                  label: Text(s.aiFoodAnalyze),
-                ),
-              ),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: _photoMode
-                  ? (!hasPhoto
-                        ? const SizedBox.shrink()
-                        : Semantics(
-                            identifier: 'ai-food-pick-photo',
-                            child: TextButton.icon(
-                              onPressed: _busy ? null : _pickPhoto,
-                              icon: const Icon(Icons.photo_camera_outlined),
-                              label: Text(s.aiFoodReplacePhoto),
+              if (!_photoMode || hasPhoto)
+                Semantics(
+                  identifier: 'ai-food-description',
+                  child: TextField(
+                    controller: _text,
+                    minLines: _photoMode ? 1 : 4,
+                    maxLines: _photoMode ? 2 : 4,
+                    enabled: !_busy,
+                    decoration: InputDecoration(
+                      labelText: _photoMode
+                          ? s.aiFoodPhotoNote
+                          : s.aiFoodDescriptionLabel,
+                      hintText: s.aiFoodDescriptionHint,
+                      suffixIcon: _photoMode
+                          ? null
+                          : VoiceInputButton(
+                              key: _voice,
+                              controller: _text,
+                              onDictated: (_) {},
                             ),
-                          ))
-                  : Semantics(
-                      identifier: 'ai-food-match-ingredients',
-                      child: TextButton.icon(
-                        onPressed: _busy ? null : _openIngredientMatches,
-                        icon: const Icon(Icons.manage_search_rounded),
-                        label: Text(s.aiFoodMatchIngredients),
+                      filled: true,
+                      fillColor: colors.surfaceContainerLow,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      alignLabelWithHint: true,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 12),
+              if (_photoMode && !hasPhoto)
+                Semantics(
+                  identifier: 'ai-food-pick-photo',
+                  child: FilledButton.icon(
+                    onPressed: _busy ? null : _pickPhoto,
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: Text(s.labelScanPick),
+                  ),
+                )
+              else
+                Semantics(
+                  identifier: 'ai-food-analyze',
+                  child: FilledButton.icon(
+                    onPressed: _busy || !connected ? null : () => _analyze(),
+                    icon: const Icon(Icons.auto_awesome_outlined),
+                    label: Text(s.aiFoodAnalyze),
+                  ),
+                ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: _photoMode
+                    ? (!hasPhoto
+                          ? const SizedBox.shrink()
+                          : Semantics(
+                              identifier: 'ai-food-pick-photo',
+                              child: TextButton.icon(
+                                onPressed: _busy ? null : _pickPhoto,
+                                icon: const Icon(Icons.photo_camera_outlined),
+                                label: Text(s.aiFoodReplacePhoto),
+                              ),
+                            ))
+                    : Semantics(
+                        identifier: 'ai-food-match-ingredients',
+                        child: TextButton.icon(
+                          onPressed: _busy ? null : _openIngredientMatches,
+                          icon: const Icon(Icons.manage_search_rounded),
+                          label: Text(s.aiFoodMatchIngredients),
+                        ),
+                      ),
+              ),
+              if (_summary != null)
+                Text(
+                  connected
+                      ? [s.aiFoodConnected, ?_model].join(' · ')
+                      : _summary?.configured == true
+                      ? s.aiFoodPaused
+                      : s.aiFoodConfigureHint,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              if (_busy) ...[
+                const SizedBox(height: 16),
+                const LinearProgressIndicator(),
+                const SizedBox(height: 8),
+                Text(s.aiFoodAnalyzing),
+              ],
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
                       ),
                     ),
-            ),
-            if (_summary != null)
-              Text(
-                connected
-                    ? [s.aiFoodConnected, ?_model].join(' · ')
-                    : _summary?.configured == true
-                    ? s.aiFoodPaused
-                    : s.aiFoodConfigureHint,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
+                  ),
+                ),
+              if (_rows.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Text(s.labelScanReview, style: theme.textTheme.titleLarge),
+                const SizedBox(height: 4),
+                Text(s.aiFoodReviewHint, style: theme.textTheme.bodyMedium),
+                const SizedBox(height: 12),
+                Semantics(
+                  identifier: 'ai-food-results',
+                  child: AppCard(
+                    variant: AppCardVariant.outlined,
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < _rows.length; i++) ...[
+                          if (i > 0) const Divider(height: 1),
+                          _resultCard(_rows[i], i),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Semantics(
+                  identifier: 'ai-food-save-recipe',
+                  child: OutlinedButton.icon(
+                    onPressed: _busy ? null : _saveRecipe,
+                    icon: const Icon(Icons.menu_book_outlined),
+                    label: Text(s.saveAsMealLabel),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        bottomNavigationBar: _rows.isEmpty ? null : _summaryBar(context),
+      ),
+    );
+  }
+
+  Widget _summaryBar(BuildContext context) {
+    final s = S.of(context);
+    final kcal = _checked.fold<double>(
+      0,
+      (sum, row) =>
+          sum +
+          (row.baseQuantity ?? 0) * (row.meal.nutriments.energyPerUnit ?? 0),
+    );
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        child: GlassSurface(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  s.aiFoodSelectionTotal(
+                    _checked.length,
+                    EnergyDisplay.formatWithUnit(context, kcal),
+                  ),
                 ),
               ),
-            if (_busy) ...[
-              const SizedBox(height: 16),
-              const LinearProgressIndicator(),
-              const SizedBox(height: 8),
-              Text(s.aiFoodAnalyzing),
-            ],
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
+              Expanded(
                 child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                  container: true,
+                  identifier: 'bulk-add-submit',
+                  child: Semantics(
+                    identifier: 'ai-food-add',
+                    child: FilledButton(
+                      onPressed: _busy || _adding || _checked.isEmpty
+                          ? null
+                          : _add,
+                      child: Text(
+                        s.aiFoodAddReviewed,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                 ),
               ),
-            if (_rows.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              Text(s.labelScanReview, style: theme.textTheme.titleLarge),
-              const SizedBox(height: 4),
-              Text(s.aiFoodReviewHint, style: theme.textTheme.bodyMedium),
-              const SizedBox(height: 12),
-              Semantics(
-                identifier: 'ai-food-results',
-                child: Column(
-                  children: [
-                    for (var i = 0; i < _rows.length; i++)
-                      _resultCard(_rows[i], i),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Semantics(
-                identifier: 'ai-food-save-recipe',
-                child: OutlinedButton.icon(
-                  onPressed: _busy ? null : _saveRecipe,
-                  icon: const Icon(Icons.menu_book_outlined),
-                  label: Text(s.saveAsMealLabel),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Semantics(
-                identifier: 'ai-food-add',
-                child: FilledButton.icon(
-                  onPressed: _busy || _adding ? null : _add,
-                  icon: const Icon(Icons.playlist_add_rounded),
-                  label: Text(s.aiFoodAddReviewed),
-                ),
-              ),
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -674,112 +821,146 @@ class _AiFoodAnalysisScreenState extends State<AiFoodAnalysisScreen> {
   Widget _resultCard(_FoodRow row, int index) {
     final s = S.of(context);
     final n = row.meal.nutriments;
-    final factor = (row.quantity ?? 0) / 100;
+    final factor = (row.baseQuantity ?? 0) / 100;
     String g(double? v) => v == null ? '—' : (v * factor).toStringAsFixed(1);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: AppCard(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              row.meal.name ?? '',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            Text(
-              row.edited
-                  ? s.aiFoodCorrected
-                  : row.isEstimate
-                  ? s.aiFoodEstimate
-                  : s.aiFoodDatabase,
-              style: Theme.of(context).textTheme.labelMedium,
-            ),
-            const SizedBox(height: 12),
-            Semantics(
-              identifier: 'ai-food-amount-$index',
-              child: TextField(
-                controller: row.amount,
-                enabled: !_busy,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Semantics(
+                identifier: 'ai-food-check-$index',
+                child: Checkbox(
+                  value: row.checked,
+                  onChanged: _busy
+                      ? null
+                      : (value) => setState(() => row.checked = value ?? false),
                 ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                ],
-                decoration: InputDecoration(
-                  labelText: s.loggingConfirmAmount,
-                  suffixText: row.unit,
-                  helperText: row.draft.amountEstimated
-                      ? s.aiFoodWeightEstimated
-                      : null,
+              ),
+              Expanded(
+                child: Text(
+                  row.meal.name ?? '',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-                onChanged: (_) => setState(() {}),
               ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              EnergyDisplay.formatWithUnit(
-                context,
-                (n.energyKcal100 ?? 0) * factor,
+            ],
+          ),
+          Text(
+            row.edited
+                ? s.aiFoodCorrected
+                : row.isEstimate
+                ? s.aiFoodEstimate
+                : s.aiFoodDatabase,
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+          const SizedBox(height: 12),
+          Semantics(
+            identifier: 'ai-food-amount-$index',
+            child: TextField(
+              controller: row.amount,
+              enabled: !_busy,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
               ),
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            Text(
-              '${s.proteinLabel} ${g(n.proteins100)} g · '
-              '${s.fatLabel} ${g(n.fat100)} g · ${s.carbsLabel} ${g(n.carbohydrates100)} g',
-            ),
-            if (row.isEstimate && row.draft.notes.isNotEmpty)
-              Text(
-                row.draft.notes,
-                style: Theme.of(context).textTheme.bodySmall,
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+              ],
+              decoration: InputDecoration(
+                labelText: s.loggingConfirmAmount,
+                suffixText: logTrayUnitLabel(context, row.unit, row.meal),
+                helperText: row.draft.amountEstimated
+                    ? s.aiFoodWeightEstimated
+                    : null,
               ),
-            Wrap(
-              spacing: 4,
-              children: [
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Semantics(
+            identifier: 'ai-food-unit-$index',
+            child: SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(value: 'serving', label: Text(s.foodPortionMode)),
+                ButtonSegment(value: 'g', label: Text(s.gramUnit)),
+                ButtonSegment(value: 'ml', label: Text(s.milliliterUnit)),
+              ],
+              selected: {isPortionUnit(row.unit) ? 'serving' : row.unit},
+              onSelectionChanged: _busy
+                  ? null
+                  : (units) => setState(() => row.changeUnit(units.single)),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            EnergyDisplay.formatWithUnit(
+              context,
+              (n.energyKcal100 ?? 0) * factor,
+            ),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          Text(
+            '${s.proteinLabel} ${g(n.proteins100)} g · '
+            '${s.fatLabel} ${g(n.fat100)} g · ${s.carbsLabel} ${g(n.carbohydrates100)} g',
+          ),
+          if (row.isEstimate && row.draft.notes.isNotEmpty)
+            Text(row.draft.notes, style: Theme.of(context).textTheme.bodySmall),
+          Wrap(
+            spacing: 4,
+            children: [
+              Semantics(
+                identifier: 'ai-food-refine-$index',
+                child: TextButton(
+                  onPressed: _busy || row.saving ? null : () => _refine(row),
+                  child: Text(s.loggingConfirmAmount),
+                ),
+              ),
+              Semantics(
+                identifier: 'ai-food-edit-$index',
+                child: TextButton(
+                  onPressed: _busy || row.saving ? null : () => _edit(row),
+                  child: Text(s.aiFoodEditNutrition),
+                ),
+              ),
+              if (row.matches.isNotEmpty)
                 Semantics(
-                  identifier: 'ai-food-edit-$index',
+                  identifier: 'ai-food-replace-$index',
                   child: TextButton(
-                    onPressed: _busy || row.saving ? null : () => _edit(row),
-                    child: Text(s.aiFoodEditNutrition),
-                  ),
-                ),
-                if (row.matches.isNotEmpty)
-                  Semantics(
-                    identifier: 'ai-food-replace-$index',
-                    child: TextButton(
-                      onPressed: _busy || row.saving
-                          ? null
-                          : () => _chooseMatch(row),
-                      child: Text(s.aiFoodChooseMatch),
-                    ),
-                  ),
-                Semantics(
-                  identifier: 'ai-food-custom-$index',
-                  child: TextButton(
-                    onPressed: _busy || row.saved || row.saving
-                        ? null
-                        : () => _saveCustom(row),
-                    child: Text(row.saved ? s.aiFoodSaved : s.aiFoodSaveCustom),
-                  ),
-                ),
-                Semantics(
-                  identifier: 'ai-food-remove-$index',
-                  child: IconButton(
-                    tooltip: s.dialogDeleteLabel,
-                    icon: const Icon(Icons.delete_outline),
                     onPressed: _busy || row.saving
                         ? null
-                        : () => setState(() {
-                            _rows.remove(row);
-                            row.amount.dispose();
-                          }),
+                        : () => _chooseMatch(row),
+                    child: Text(s.aiFoodChooseMatch),
                   ),
                 ),
-              ],
-            ),
-          ],
-        ),
+              Semantics(
+                identifier: 'ai-food-custom-$index',
+                child: TextButton(
+                  onPressed: _busy || row.saved || row.saving
+                      ? null
+                      : () => _saveCustom(row),
+                  child: Text(row.saved ? s.aiFoodSaved : s.aiFoodSaveCustom),
+                ),
+              ),
+              Semantics(
+                identifier: 'ai-food-remove-$index',
+                child: IconButton(
+                  tooltip: s.dialogDeleteLabel,
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: _busy || row.saving
+                      ? null
+                      : () => setState(() {
+                          _rows.remove(row);
+                          row.amount.dispose();
+                        }),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -790,20 +971,59 @@ class _FoodRow {
   MealEntity meal;
   final List<MealEntity> matches;
   final TextEditingController amount;
+  bool checked = true;
   bool saved = false;
+  late String unit;
   bool edited = false;
   bool isEstimate;
   bool saving = false;
   _FoodRow(this.draft, MealEntity? match, this.matches)
     : isEstimate = match == null,
-      meal = match ?? draft.meal,
+      meal = _withPortions(match ?? draft.meal),
       amount = TextEditingController(
         text: draft.amount.toString().replaceFirst(RegExp(r'\.0$'), ''),
-      );
-  String get unit => meal.isLiquid ? 'ml' : 'g';
+      ) {
+    unit = meal.isLiquid ? 'ml' : 'g';
+  }
+
+  static MealEntity _withPortions(MealEntity meal) =>
+      FoodEntryPreferences.current?.withCustomPortions(meal) ?? meal;
+
   double? get quantity {
-    final v = double.tryParse(amount.text.replaceAll(',', '.'));
-    return v != null && v.isFinite && v > 0 && v <= 10000 ? v : null;
+    final value = double.tryParse(amount.text.replaceAll(',', '.'));
+    return value != null && value.isFinite && value > 0 ? value : null;
+  }
+
+  double? get baseQuantity {
+    final count = quantity;
+    if (count == null) return null;
+    final base = convertQuantityToBaseUnit(count, unit, meal);
+    return base.isFinite && base > 0 && base <= 10000 ? base : null;
+  }
+
+  void setAmount(double value) {
+    amount.text = value.toStringAsFixed(6).replaceFirst(RegExp(r'\.?0+$'), '');
+  }
+
+  void changeUnit(String selected) {
+    if (selected == 'serving' && isPortionUnit(unit)) return;
+    final base = baseQuantity;
+    unit =
+        selected == 'serving' &&
+            meal.scalableServingQuantity == null &&
+            meal.portions.isEmpty
+        ? defaultServingUnit
+        : selected;
+    if (base != null) {
+      setAmount(base / convertQuantityToBaseUnit(1, unit, meal));
+    }
+  }
+
+  void replaceMeal(MealEntity replacement) {
+    final base = baseQuantity;
+    meal = _withPortions(replacement);
+    unit = meal.isLiquid ? 'ml' : 'g';
+    if (base != null) setAmount(base);
   }
 }
 

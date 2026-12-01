@@ -11,10 +11,17 @@ import 'package:opennutritracker/features/diary/presentation/widgets/diary_sort_
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
-IntakeEntity intake({bool missingMacros = false}) => IntakeEntity(
+IntakeEntity intake({
+  bool missingMacros = false,
+  String unit = 'g',
+  String baseUnit = 'g',
+  double amount = 150,
+  String? servingSize,
+  double? servingQuantity,
+}) => IntakeEntity(
   id: 'test',
-  unit: 'g',
-  amount: 150,
+  unit: unit,
+  amount: amount,
   type: IntakeTypeEntity.breakfast,
   dateTime: DateTime(2026, 1, 1),
   meal: MealEntity(
@@ -22,10 +29,10 @@ IntakeEntity intake({bool missingMacros = false}) => IntakeEntity(
     name: 'A long meal name that should still fit on a narrow screen',
     url: null,
     mealQuantity: '100',
-    mealUnit: 'g',
-    servingQuantity: null,
-    servingUnit: 'g',
-    servingSize: '100 g',
+    mealUnit: baseUnit,
+    servingQuantity: servingQuantity,
+    servingUnit: baseUnit,
+    servingSize: servingSize,
     nutriments: MealNutrimentsEntity(
       energyKcal100: 200,
       carbohydrates100: missingMacros ? null : 20,
@@ -41,6 +48,7 @@ IntakeEntity intake({bool missingMacros = false}) => IntakeEntity(
 
 Widget wrap(
   DiarySortType? sort, {
+  IntakeEntity? entry,
   bool kj = false,
   bool missing = false,
   Locale locale = const Locale('en'),
@@ -64,7 +72,7 @@ Widget wrap(
           width: 320,
           child: IntakeCard(
             key: const ValueKey('card'),
-            intake: intake(missingMacros: missing),
+            intake: entry ?? intake(missingMacros: missing),
             firstListElement: false,
             usesImperialUnits: false,
             sortType: sort,
@@ -76,6 +84,44 @@ Widget wrap(
 );
 
 void main() {
+  for (final (description, entry, expected) in [
+    (
+      'uses the saved named portion',
+      intake(
+        unit: 'serving',
+        amount: 100,
+        servingSize: 'Medium',
+        servingQuantity: 50,
+      ),
+      '2 × Medium · 100 g',
+    ),
+    (
+      'uses the saved liquid portion',
+      intake(
+        unit: 'serving',
+        baseUnit: 'ml',
+        servingSize: 'Glass',
+        servingQuantity: 100,
+      ),
+      '1.5 × Glass · 150 ml',
+    ),
+    (
+      'falls back to the logged base amount for a legacy serving',
+      intake(unit: 'serving', servingSize: 'Medium', servingQuantity: 0),
+      '150 g',
+    ),
+    (
+      'respects directly entered grams even when a serving is available',
+      intake(servingSize: 'Medium', servingQuantity: 50),
+      '150 g',
+    ),
+  ]) {
+    testWidgets(description, (tester) async {
+      await tester.pumpWidget(wrap(null, entry: entry));
+      await tester.pump();
+      expect(find.text(expected), findsOneWidget);
+    });
+  }
   for (final (sort, label) in [
     (DiarySortType.protein, '7.5 g protein'),
     (DiarySortType.carbs, '30.0 g carbs'),

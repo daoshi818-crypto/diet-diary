@@ -18,6 +18,10 @@ import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_det
 
 const _portionSeparator = '#';
 
+/// Explicit editor fallback when the food has no scalable serving metadata.
+const defaultServingUnit = 'serving#default';
+const defaultServingAmount = 100.0;
+
 /// The dropdown value for the portion at [index].
 ///
 /// Index 0 is the bare `serving`, so a food with one portion produces exactly
@@ -44,7 +48,8 @@ int? portionIndexOf(String unit) {
 ///
 /// Exists so a row saved before portions existed, and a row that simply took
 /// the default, both resolve to the portion `food_summary` would have picked.
-int effectivePortionIndex(String unit) => portionIndexOf(unit) ?? 0;
+int effectivePortionIndex(String unit) =>
+    unit == defaultServingUnit ? 0x7fffffff : portionIndexOf(unit) ?? 0;
 
 /// True when [unit] is any portion of a food, named or not.
 bool isPortionUnit(String unit) =>

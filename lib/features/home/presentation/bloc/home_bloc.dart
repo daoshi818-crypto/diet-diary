@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
@@ -211,6 +212,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         totalKcalGoal,
       );
 
+      final weightChangeKg = await _getWeightChangeKg();
       emit(
         HomeLoadedState(
           showDisclaimerDialog: showDisclaimerDialog,
@@ -238,6 +240,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           showActivityTracking: showActivityTracking,
           showMealMacros: showMealMacros,
           userWeightKg: user.weightKG,
+          weightChangeKg: weightChangeKg,
           breakfastKcalTarget: breakfastKcalTarget,
           lunchKcalTarget: lunchKcalTarget,
           dinnerKcalTarget: dinnerKcalTarget,
@@ -489,6 +492,19 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   /// Logs a single water intake entry and reloads the home view so the
   /// chip updates immediately. The dialog itself only owns the slider
   /// value; persistence and recomputation flow back through the bloc.
+  Future<double?> _getWeightChangeKg() async {
+    if (!locator.isRegistered<GetWeightLogUsecase>()) return null;
+    final entries = await locator<GetWeightLogUsecase>().getAllEntries();
+    final recent = entries
+        .where((entry) => entry.weightKg.isFinite && entry.weightKg > 0)
+        .sortedBy((entry) => entry.date)
+        .reversed
+        .take(2)
+        .toList();
+    if (recent.length < 2) return null;
+    return recent[0].weightKg - recent[1].weightKg;
+  }
+
   Future<void> addWaterIntake(int amountMl) async {
     if (amountMl <= 0) return;
     final entry = WaterIntakeEntity(

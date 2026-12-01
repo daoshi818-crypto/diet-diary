@@ -47,6 +47,8 @@ class MealDetailBottomSheet extends StatefulWidget {
   final Future<void> Function(LogTrayItem)? onSelectionConfirmed;
   final String? confirmLabel;
   final bool allowMealTypeChange;
+  final ValueChanged<IntakeTypeEntity>? onMealTypeChanged;
+  final ValueChanged<IntakeTypeEntity>? onOpenDetails;
   final bool submissionEnabled;
   final MealEntity Function(MealEntity)? onCustomPortionsChanged;
   final bool rememberSelection;
@@ -68,6 +70,8 @@ class MealDetailBottomSheet extends StatefulWidget {
     this.onSelectionConfirmed,
     this.confirmLabel,
     this.allowMealTypeChange = true,
+    this.onMealTypeChanged,
+    this.onOpenDetails,
     this.submissionEnabled = true,
     this.onCustomPortionsChanged,
     this.rememberSelection = true,
@@ -88,6 +92,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   /// twice.
   bool _submitting = false;
   late IntakeTypeEntity _intakeType;
+  String? _lastPortionUnit;
 
   @override
   void initState() {
@@ -144,6 +149,10 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
 
   void _applyQuantity(double quantity, String unit) {
     final text = _formatQuantity(double.parse(quantity.toStringAsFixed(2)));
+    _applySelection(text, unit);
+  }
+
+  void _applySelection(String text, String unit) {
     widget.quantityTextController.removeListener(_onQuantityChanged);
     widget.quantityTextController.text = text;
     widget.quantityTextController.addListener(_onQuantityChanged);
@@ -162,49 +171,95 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       widget.product.portions.isEmpty &&
       (widget.product.scalableServingQuantity ?? 0) > 0;
 
+  double? get _quantity =>
+      double.tryParse(widget.quantityTextController.text.replaceAll(',', '.'));
+
+  double get _step => switch (widget.selectedUnit) {
+    'oz' || 'fl.oz' => 1,
+    _ when _mode == 'serving' => 0.5,
+    'ml' => 50,
+    _ => 10,
+  };
+
+  List<double> get _presets => switch (widget.selectedUnit) {
+    'oz' || 'fl.oz' => const [1, 2, 4, 8, 12],
+    _ => switch (_mode) {
+      'serving' => const [0.5, 1, 1.5, 2, 3, 4],
+      'ml' => const [150, 250, 300, 380, 500],
+      _ => const [30, 50, 100, 150, 200],
+    },
+  };
+
   void _changeMode(String mode) {
-    if (mode == _mode) return;
-    if (mode == 'serving') {
-      final index = defaultPortionIndex(widget.product);
-      if (index != null || _hasLegacyPortion) {
-        _applyQuantity(1, index == null ? 'serving' : portionUnit(index));
-      } else {
-        _addCustomPortion();
-      }
+    if (mode == widget.selectedUnit || mode == 'serving' && mode == _mode) {
       return;
     }
-    final unit = widget.usesImperialUnits
-        ? (mode == 'ml' ? 'fl.oz' : 'oz')
-        : mode;
-    final oldQuantity = double.tryParse(
-      widget.quantityTextController.text.replaceAll(',', '.'),
-    );
-    final sameBasis = _mode == 'serving' || _mode == mode;
-    final base = oldQuantity != null && oldQuantity.isFinite && sameBasis
-        ? convertQuantityToBaseUnit(
-            oldQuantity,
-            widget.selectedUnit,
-            widget.product,
-          )
+    final food = widget.product;
+    final oldQuantity = _quantity;
+    final base = oldQuantity != null && oldQuantity.isFinite && oldQuantity > 0
+        ? convertQuantityToBaseUnit(oldQuantity, widget.selectedUnit, food)
         : null;
+    if (mode == 'serving') {
+      final available = _portionItems(S.of(context)).map((item) => item.value);
+      final index = defaultPortionIndex(food);
+      final remembered = _lastPortionUnit;
+      final unit = remembered != null && available.contains(remembered)
+          ? remembered
+          : index != null
+          ? portionUnit(index)
+          : _hasLegacyPortion
+          ? 'serving'
+          : defaultServingUnit;
+      final count = base == null || _hasLegacyPortion
+          ? 1.0
+          : base / convertQuantityToBaseUnit(1, unit, food);
+      _applyQuantity((count * 2).round().clamp(1, 20000) / 2, unit);
+      return;
+    }
+    if (_mode == 'serving') _lastPortionUnit = widget.selectedUnit;
+    if (base == null ||
+        widget.selectedUnit == 'g' ||
+        widget.selectedUnit == 'ml') {
+      final text = widget.quantityTextController.text;
+      _applySelection(text, mode);
+      return;
+    }
+    _applyQuantity(base, mode);
+  }
+
+  String _displayUnit(S s, String unit) => switch (unit) {
+    'ml' => s.milliliterUnit,
+    'oz' => s.ozUnit,
+    'fl.oz' => s.flOzUnit,
+    _ => s.gramUnit,
+  };
+
+  void _stepQuantity(int direction) {
+    final current = _quantity;
+    final value = current != null && current.isFinite ? current : 0.0;
     _applyQuantity(
-      base == null
-          ? (widget.usesImperialUnits ? 1 : 100)
-          : base / convertQuantityToBaseUnit(1, unit, widget.product),
-      unit,
+      (value + direction * _step).clamp(0, 10000).toDouble(),
+      widget.selectedUnit,
     );
   }
 
-  Future<void> _addCustomPortion() async {
+  Future<void> _addCustomPortion({bool fromCurrent = false}) async {
     final prefs = FoodEntryPreferences.current;
     if (prefs == null || widget.onCustomPortionsChanged == null) return;
     _quantityFocusNode.unfocus();
     final food = widget.product;
     final s = S.of(context);
     var name = s.servingLabel;
-    double? size;
-    final unit = food.isLiquid ? s.milliliterUnit : s.gramUnit;
-    final custom = await showDialog<(String, double)>(
+    var size = fromCurrent
+        ? convertQuantityToBaseUnit(_quantity ?? 0, widget.selectedUnit, food)
+        : null;
+    var unit = fromCurrent && ['g', 'ml'].contains(widget.selectedUnit)
+        ? widget.selectedUnit
+        : food.isLiquid
+        ? 'ml'
+        : 'g';
+    final initialSize = size;
+    final custom = await showDialog<(String, double, String)>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
@@ -229,15 +284,31 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
+                  initialValue: initialSize == null
+                      ? null
+                      : _formatQuantity(initialSize),
                   decoration: InputDecoration(
                     labelText: s.foodPortionBaseAmount,
-                    suffixText: unit,
                   ),
                   onChanged: (text) => update(
                     () => size = double.tryParse(
                       text.trim().replaceAll(',', '.'),
                     ),
                   ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Semantics(
+                identifier: 'food-custom-portion-unit',
+                child: SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(value: 'g', label: Text(s.gramUnit)),
+                    ButtonSegment(value: 'ml', label: Text(s.milliliterUnit)),
+                  ],
+                  selected: {unit},
+                  onSelectionChanged: (selection) =>
+                      update(() => unit = selection.single),
                 ),
               ),
             ],
@@ -263,7 +334,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                       size! <= 0 ||
                       size! > 10000
                   ? null
-                  : () => Navigator.pop(context, (name.trim(), size!)),
+                  : () => Navigator.pop(context, (name.trim(), size!, unit)),
               child: Text(s.buttonSaveLabel),
             ),
           ],
@@ -271,7 +342,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       ),
     );
     if (!mounted || custom == null) return;
-    await prefs.savePortion(food, custom.$1, custom.$2);
+    await prefs.savePortion(food, custom.$1, custom.$2, unit: custom.$3);
     if (!mounted) return;
     final updated = widget.onCustomPortionsChanged!(
       prefs.withCustomPortions(
@@ -371,6 +442,9 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       widget.quantityTextController.text.replaceAll(',', '.'),
     );
     final selectedPortionIndex = effectivePortionIndex(widget.selectedUnit);
+    final canManagePortions =
+        widget.onCustomPortionsChanged != null &&
+        FoodEntryPreferences.current != null;
     final selectedCustomPortion =
         _mode == 'serving' &&
         selectedPortionIndex < widget.product.portions.length &&
@@ -396,7 +470,10 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
             value: _intakeType,
             onChanged: _submitting
                 ? null
-                : (type) => setState(() => _intakeType = type),
+                : (type) {
+                    setState(() => _intakeType = type);
+                    widget.onMealTypeChanged?.call(type);
+                  },
           ),
           const SizedBox(height: 12),
         ],
@@ -409,20 +486,14 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                 ButtonSegment(
                   value: 'serving',
                   label: Text(s.foodPortionMode, maxLines: 2),
-                  enabled:
-                      _portionIndices.isNotEmpty ||
-                      _hasLegacyPortion ||
-                      widget.onCustomPortionsChanged != null,
                 ),
                 ButtonSegment(
                   value: 'g',
                   label: Text(s.foodMassMode, maxLines: 2),
-                  enabled: !widget.product.isLiquid,
                 ),
                 ButtonSegment(
                   value: 'ml',
                   label: Text(s.foodVolumeMode, maxLines: 2),
-                  enabled: widget.product.isLiquid,
                 ),
               ],
               selected: {_mode},
@@ -454,27 +525,33 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                         labelText: s.foodPortionSpec,
                       ),
                       items: portionItems,
-                      onChanged: (unit) {
-                        if (unit != null) _applyQuantity(quantity ?? 1, unit);
-                      },
+                      onChanged: _submitting
+                          ? null
+                          : (unit) {
+                              if (unit != null) {
+                                _applySelection(
+                                  widget.quantityTextController.text,
+                                  unit,
+                                );
+                              }
+                            },
                     ),
                   ),
                 ),
-                if (widget.onCustomPortionsChanged != null)
+                if (canManagePortions)
                   Semantics(
                     identifier: 'food-add-custom-portion',
                     child: IconButton(
-                      onPressed: _addCustomPortion,
+                      onPressed: _submitting ? null : _addCustomPortion,
                       icon: const Icon(Icons.add_rounded),
-                      tooltip: s.foodCustomPortion,
+                      tooltip: s.foodAddCustomPortionLabel,
                     ),
                   ),
-                if (widget.onCustomPortionsChanged != null &&
-                    selectedCustomPortion)
+                if (canManagePortions && selectedCustomPortion)
                   Semantics(
                     identifier: 'food-delete-custom-portion',
                     child: IconButton(
-                      onPressed: _deleteCustomPortion,
+                      onPressed: _submitting ? null : _deleteCustomPortion,
                       tooltip: s.dialogDeleteLabel,
                       icon: const Icon(Icons.delete_outline_rounded),
                     ),
@@ -483,46 +560,116 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
             ),
           ],
           const SizedBox(height: 12),
-          Semantics(
-            identifier: 'meal-detail-quantity',
-            child: TextFormField(
-              controller: widget.quantityTextController,
-              focusNode: _quantityFocusNode,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyLarge?.copyWith(fontFeatures: kTabularFigures),
-              onTap: _selectAllQuantityText,
-              textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) => _quantityFocusNode.unfocus(),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                identifier: 'meal-detail-quantity-decrease',
+                child: IconButton.outlined(
+                  tooltip: s.foodDecreaseQuantity,
+                  onPressed: _submitting || quantity == null || quantity <= 0
+                      ? null
+                      : () => _stepQuantity(-1),
+                  icon: const Icon(Icons.remove_rounded),
+                ),
               ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(
-                  RegExp(r'^\d+([.,]\d{0,2})?$'),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Semantics(
+                  identifier: 'meal-detail-quantity',
+                  container: true,
+                  child: TextFormField(
+                    controller: widget.quantityTextController,
+                    focusNode: _quantityFocusNode,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      fontFeatures: kTabularFigures,
+                    ),
+                    onTap: _selectAllQuantityText,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => _quantityFocusNode.unfocus(),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(
+                        RegExp(r'^\d+([.,]\d{0,2})?$'),
+                      ),
+                    ],
+                    decoration: InputDecoration(
+                      border: const OutlineInputBorder(
+                        borderRadius: Dimens.borderRadiusM,
+                      ),
+                      labelText: _mode == 'serving'
+                          ? s.quantityLabel
+                          : _mode == 'ml'
+                          ? s.foodVolumeMode
+                          : s.foodMassMode,
+                      suffixText: _mode == 'serving'
+                          ? null
+                          : _displayUnit(s, widget.selectedUnit),
+                      helperText:
+                          _mode == 'serving' &&
+                              quantity != null &&
+                              quantity.isFinite
+                          ? '= ${_formatQuantity(double.parse(convertQuantityToBaseUnit(quantity, widget.selectedUnit, widget.product).toStringAsFixed(2)))} ${_baseUnitLabel(s)}'
+                          : foodWeightBasisLabel(s, widget.product.name),
+                    ),
+                  ),
                 ),
-              ],
-              decoration: InputDecoration(
-                border: const OutlineInputBorder(
-                  borderRadius: Dimens.borderRadiusM,
+              ),
+              const SizedBox(width: 8),
+              Semantics(
+                identifier: 'meal-detail-quantity-increase',
+                child: IconButton.outlined(
+                  tooltip: s.foodIncreaseQuantity,
+                  onPressed: _submitting || (quantity ?? 0) >= 10000
+                      ? null
+                      : () => _stepQuantity(1),
+                  icon: const Icon(Icons.add_rounded),
                 ),
-                labelText: _mode == 'serving'
-                    ? s.quantityLabel
-                    : _mode == 'ml'
-                    ? s.foodVolumeMode
-                    : s.foodMassMode,
-                suffixText: switch (widget.selectedUnit) {
-                  'oz' => s.ozUnit,
-                  'fl.oz' => s.flOzUnit,
-                  _ => _mode == 'serving' ? null : _baseUnitLabel(s),
-                },
-                helperText:
-                    _mode == 'serving' && quantity != null && quantity.isFinite
-                    ? '= ${_formatQuantity(double.parse(convertQuantityToBaseUnit(quantity, widget.selectedUnit, widget.product).toStringAsFixed(2)))} ${_baseUnitLabel(s)}'
-                    : foodWeightBasisLabel(s, widget.product.name),
+              ),
+            ],
+          ),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final preset in _presets)
+                Semantics(
+                  identifier:
+                      'meal-detail-preset-${_formatQuantity(preset).replaceAll('.', '-')}',
+                  child: ChoiceChip(
+                    label: Text(
+                      _mode == 'serving'
+                          ? _formatQuantity(preset)
+                          : '${_formatQuantity(preset)} ${_displayUnit(s, widget.selectedUnit)}',
+                    ),
+                    selected: quantity == preset,
+                    showCheckmark: false,
+                    onSelected: _submitting
+                        ? null
+                        : (_) => _applyQuantity(preset, widget.selectedUnit),
+                  ),
+                ),
+            ],
+          ),
+          if (_mode != 'serving' &&
+              canManagePortions &&
+              quantity != null &&
+              quantity.isFinite &&
+              quantity > 0)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Semantics(
+                identifier: 'food-save-current-as-portion',
+                child: TextButton.icon(
+                  onPressed: _submitting
+                      ? null
+                      : () => _addCustomPortion(fromCurrent: true),
+                  icon: const Icon(Icons.add_rounded),
+                  label: Text(s.foodSaveCurrentAsPortion),
+                ),
               ),
             ),
-          ),
         ],
         if (missing)
           Padding(
@@ -534,6 +681,28 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
           ),
       ],
     );
+    final addAction = Semantics(
+      identifier: 'meal-detail-add',
+      container: widget.onOpenDetails != null,
+      child: FilledButton.icon(
+        onPressed: canSubmit
+            ? () => onAddButtonPressed(context, toList: _addsToList)
+            : null,
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(52),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        ),
+        icon: Icon(
+          widget.onSelectionConfirmed != null
+              ? Icons.check_rounded
+              : Icons.add_rounded,
+        ),
+        label: Text(
+          widget.confirmLabel ?? (_addsToList ? s.addToListLabel : s.addLabel),
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
     final actions = SafeArea(
       top: false,
       child: Padding(
@@ -542,31 +711,30 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(
-              identifier: 'meal-detail-add',
-              child: FilledButton.icon(
-                onPressed: canSubmit
-                    ? () => onAddButtonPressed(context, toList: _addsToList)
-                    : null,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
+            if (widget.onOpenDetails case final openDetails?)
+              Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      identifier: 'food-quantity-full-details',
+                      container: true,
+                      child: OutlinedButton(
+                        onPressed: _submitting
+                            ? null
+                            : () => openDetails(_intakeType),
+                        child: Text(
+                          s.foodQuantityFullDetails,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-                icon: Icon(
-                  widget.onSelectionConfirmed != null
-                      ? Icons.check_rounded
-                      : Icons.add_rounded,
-                ),
-                label: Text(
-                  widget.confirmLabel ??
-                      (_addsToList ? s.addToListLabel : s.addLabel),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
+                  const SizedBox(width: 8),
+                  Expanded(child: addAction),
+                ],
+              )
+            else
+              addAction,
             if (widget.logTray != null && !_addsToList)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -817,7 +985,14 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
         child: Text(
           portionDisplayLabel(
             widget.product.portions[index],
-            _baseUnitLabel(s),
+            _displayUnit(
+              s,
+              FoodEntryPreferences.current?.customPortionUnit(
+                    widget.product,
+                    widget.product.portions[index].label,
+                  ) ??
+                  (widget.product.isLiquid ? 'ml' : 'g'),
+            ),
             localizedLabel: localizeServingLabel(
               s,
               widget.product.portions[index].label,
@@ -836,6 +1011,14 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
               : '${s.servingLabel} · ${widget.product.scalableServingQuantity} ${_baseUnitLabel(s)}',
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    if (_portionIndices.isEmpty && !_hasLegacyPortion ||
+        widget.selectedUnit == defaultServingUnit)
+      DropdownMenuItem(
+        value: defaultServingUnit,
+        child: Text(
+          '${s.servingLabel} · ${_formatQuantity(defaultServingAmount)} ${_baseUnitLabel(s)}',
         ),
       ),
   ];

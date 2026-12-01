@@ -48,8 +48,7 @@ void main() {
       await tester.pumpWidget(
         _app(const QuickWaterWidget(waterMlToday: 1500, waterGoalMl: 2000)),
       );
-      expect(find.byIcon(Icons.add_rounded), findsNothing);
-      expect(find.byType(InkWell), findsOneWidget);
+      expect(find.bySemanticsIdentifier('home-water-add'), findsOneWidget);
       expect(find.text(l10nEn.waterChipLabel(1500, 2000)), findsOneWidget);
       await tester.tap(find.bySemanticsIdentifier('home-water-chip'));
       await tester.pumpAndSettle();

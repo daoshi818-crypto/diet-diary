@@ -61,13 +61,6 @@ class AddFoodMethodTiles extends StatelessWidget {
                 s.aiFoodPhotoTitle,
                 onSnapMealPressed,
               ),
-              if (onNutritionLabelPressed != null)
-                (
-                  'add-meal-nutrition-label',
-                  Icons.document_scanner_outlined,
-                  s.labelScanShortTitle,
-                  onNutritionLabelPressed!,
-                ),
             ])
               Semantics(
                 identifier: option.$1,
@@ -92,12 +85,20 @@ class AddFoodMethodTiles extends StatelessWidget {
         : AppPalette.light;
     final s = S.of(context);
     final tiles = [
-      (
-        'add-meal-method-barcode',
-        CustomIcons.barcode_scan,
-        s.customMealBarcodeLabel,
-        onBarcodePressed,
-      ),
+      if (showAi && onNutritionLabelPressed != null)
+        (
+          'add-meal-nutrition-label',
+          Icons.document_scanner_outlined,
+          s.labelScanShortTitle,
+          onNutritionLabelPressed!,
+        )
+      else
+        (
+          'add-meal-method-barcode',
+          CustomIcons.barcode_scan,
+          s.customMealBarcodeLabel,
+          onBarcodePressed,
+        ),
       if (onLocalBatchPressed != null)
         (
           'add-meal-method-local-batch',
@@ -170,7 +171,7 @@ class _MethodTile extends StatelessWidget {
       child: Material(
         color: background,
         shape: RoundedRectangleBorder(
-          borderRadius: Dimens.borderRadiusS,
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(color: border ?? Colors.transparent),
         ),
         clipBehavior: Clip.antiAlias,
@@ -178,14 +179,14 @@ class _MethodTile extends StatelessWidget {
           onTap: onPressed,
           child: singleRow
               ? SizedBox(
-                  height: 46,
+                  height: 38,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: Column(
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(icon, size: 17, color: resolvedIconColor),
-                        const SizedBox(height: 2),
+                        const SizedBox(width: 4),
                         Flexible(
                           child: FittedBox(
                             fit: BoxFit.scaleDown,

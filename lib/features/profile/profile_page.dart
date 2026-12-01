@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
+import 'package:opennutritracker/core/presentation/widgets/main_tab_scroll_inset.dart';
 import 'package:opennutritracker/core/presentation/widgets/section_group.dart';
 import 'package:opennutritracker/core/presentation/widgets/calories_profile_info_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
@@ -103,7 +104,7 @@ class _ProfilePageState extends State<ProfilePage> {
     return ListView(
       padding: EdgeInsets.fromLTRB(
         Dimens.spacing16,
-        Dimens.spacing12,
+        MainTabScrollInset.topOf(context, fallback: Dimens.spacing12),
         Dimens.spacing16,
         _fabClearance + MediaQuery.paddingOf(context).bottom,
       ),

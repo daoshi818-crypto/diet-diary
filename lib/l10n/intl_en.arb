@@ -379,7 +379,7 @@
   "customMealFormAdvancedHelp": "Set the sizes and per-100 values for precise scaling.",
   "customMealFormModeLabel": "Form view",
   "customMealFormSimple": "Simple",
-  "customMealFormSimpleHelp": "Type the totals for one serving.",
+  "customMealFormSimpleHelp": "Enter the values for 100 g or 100 ml, or change the reference amount to match the label. Saving converts the values to nutrition per 100 g or 100 ml.",
   "customMealFormSimpleFieldHelper": "{unit} in one serving",
   "@customMealFormSimpleFieldHelper": {
     "placeholders": {
@@ -1883,6 +1883,15 @@
       }
     }
   },
+  "aiFoodRecognitionTitle": "Recognize food",
+  "aiFoodTextVoiceMode": "Text / voice",
+  "aiFoodSelectionTotal": "{count} selected · {energy}",
+  "@aiFoodSelectionTotal": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "energy": {"type": "String"}
+    }
+  },
   "aiFoodTextTitle": "Describe a meal",
   "aiFoodPhotoTitle": "Food photo",
   "aiFoodDescriptionLabel": "Ingredients, amounts or meal description",
@@ -1940,5 +1949,56 @@
   "foodTrayShortTitle": "Selected foods",
   "foodTrayRecord": "Record",
   "foodTrayViewAll": "View all {count}",
-  "@foodTrayViewAll": {"placeholders": {"count": {"type": "int"}}}
+  "@foodTrayViewAll": {"placeholders": {"count": {"type": "int"}}},
+  "foodQuantityFullDetails": "Full details",
+  "foodQuantityConfirmToList": "Confirm amount and add to list",
+  "foodQuantityEquivalent": "Equivalent to {amount}",
+  "@foodQuantityEquivalent": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "foodQuantityPortionSummary": "{count} × {portion} ({amount})",
+  "@foodQuantityPortionSummary": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "portion": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "foodAddCustomPortionLabel": "Add portion unit",
+  "foodSaveCurrentAsPortion": "Save as portion",
+  "foodIncreaseQuantity": "Increase amount",
+  "foodDecreaseQuantity": "Decrease amount",
+  "foodEditNutritionAndUnits": "Edit nutrition and units",
+  "homeLoggedPortionAmount": "{count} × {portion} · {amount}",
+  "@homeLoggedPortionAmount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "portion": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWeightChange": "Change since previous weigh-in: {change}",
+  "@homeWeightChange": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      }
+    }
+  }
 }

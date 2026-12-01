@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/presentation/widgets/ambient_canvas.dart';
 import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 
@@ -20,7 +21,12 @@ Widget _buildTestApp({
                     : AppPalette.light.accent),
           );
   return MaterialApp(
-    theme: ThemeData(useMaterial3: true, colorScheme: palette.colorScheme),
+    themeAnimationDuration: Duration.zero,
+    theme: ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      colorScheme: palette.colorScheme,
+    ),
     home: MediaQuery(
       data: MediaQueryData(highContrast: highContrast),
       child: Scaffold(body: Center(child: child)),
@@ -29,37 +35,95 @@ Widget _buildTestApp({
 }
 
 void main() {
-  group('GlassSurface', () {
-    testWidgets(
-      'renders BackdropFilter with expected blur sigma per intensity',
-      (tester) async {
-        final cases = <(GlassIntensity, double)>[
-          (GlassIntensity.subtle, 14.0),
-          (GlassIntensity.regular, 18.0),
-          (GlassIntensity.sheet, 24.0),
-        ];
-
-        for (final (intensity, expectedSigma) in cases) {
+  testWidgets(
+    'AmbientCanvas shows the accent glow unless high contrast is on',
+    (tester) async {
+      const accent = Color(0xFF1E88E5);
+      for (final palette in [AppPalette.light, AppPalette.dark]) {
+        for (final highContrast in [false, true]) {
           await tester.pumpWidget(
             _buildTestApp(
-              child: GlassSurface(
-                intensity: intensity,
-                child: const SizedBox(
-                  width: 120,
-                  height: 48,
-                  child: Text('Glass'),
-                ),
+              brightness: palette.brightness,
+              accent: accent,
+              highContrast: highContrast,
+              child: const AmbientCanvas(
+                child: SizedBox(width: 120, height: 48),
               ),
             ),
           );
 
-          final filterFinder = find.byType(BackdropFilter);
-          expect(filterFinder, findsOneWidget);
-          final backdrop = tester.widget<BackdropFilter>(filterFinder);
-          expect(
-            backdrop.filter,
-            ImageFilter.blur(sigmaX: expectedSigma, sigmaY: expectedSigma),
+          final canvas = find.byType(AmbientCanvas);
+          final decorated = find.descendant(
+            of: canvas,
+            matching: find.byType(DecoratedBox),
           );
+          final solid = tester.widget<ColoredBox>(
+            find.descendant(of: canvas, matching: find.byType(ColoredBox)),
+          );
+          expect(solid.color, palette.canvas);
+          if (highContrast) {
+            expect(decorated, findsNothing);
+          } else {
+            final decoration =
+                tester.widget<DecoratedBox>(decorated).decoration
+                    as BoxDecoration;
+            final glow = decoration.gradient! as RadialGradient;
+            final isDark = palette.brightness == Brightness.dark;
+            expect(glow.center, const Alignment(0, -1.08));
+            expect(glow.radius, 1.15);
+            expect(glow.colors, [
+              accent.withValues(alpha: isDark ? 0.19 : 0.13),
+              accent.withValues(alpha: isDark ? 0.05 : 0.03),
+              Colors.transparent,
+            ]);
+          }
+        }
+      }
+    },
+  );
+
+  group('GlassSurface', () {
+    testWidgets(
+      'uses the requested blur and gradient per intensity and brightness',
+      (tester) async {
+        const cases = [
+          (GlassIntensity.subtle, 16.0, (0.58, 0.72), (0.56, 0.70)),
+          (GlassIntensity.regular, 22.0, (0.60, 0.76), (0.56, 0.74)),
+          (GlassIntensity.sheet, 28.0, (0.78, 0.90), (0.74, 0.88)),
+        ];
+
+        for (final (intensity, expectedSigma, light, dark) in cases) {
+          for (final brightness in Brightness.values) {
+            await tester.pumpWidget(
+              _buildTestApp(
+                brightness: brightness,
+                child: GlassSurface(
+                  intensity: intensity,
+                  child: const SizedBox(width: 120, height: 48),
+                ),
+              ),
+            );
+
+            final filterFinder = find.byType(BackdropFilter);
+            expect(filterFinder, findsOneWidget);
+            final backdrop = tester.widget<BackdropFilter>(filterFinder);
+            expect(
+              backdrop.filter,
+              ImageFilter.blur(
+                sigmaX: expectedSigma,
+                sigmaY: expectedSigma,
+                tileMode: TileMode.clamp,
+              ),
+            );
+            final gradient = _glassGradient(tester);
+            final expected = brightness == Brightness.dark ? dark : light;
+            expect(gradient.begin, Alignment.topCenter);
+            expect(gradient.end, Alignment.bottomCenter);
+            expect(gradient.colors.map((color) => color.a), [
+              expected.$1,
+              expected.$2,
+            ]);
+          }
         }
       },
     );
@@ -97,6 +161,8 @@ void main() {
           );
           final decoration = box.decoration as BoxDecoration;
           expect(decoration.color, expectedPalette.surface);
+          expect(decoration.gradient, isNull);
+          expect((decoration.border as Border?)?.top.width, 1);
           expect(
             (decoration.border as Border?)?.top.color,
             expectedPalette.border,
@@ -120,17 +186,13 @@ void main() {
         ),
       );
 
-      final expectedFill = AppPalette.light
+      final tint = AppPalette.light
           .withAccent(customAccent)
-          .glassFill(opacity: 0.78);
-      final innerBox = tester.widget<DecoratedBox>(
-        find.descendant(
-          of: find.byType(BackdropFilter),
-          matching: find.byType(DecoratedBox),
-        ),
-      );
-      final decoration = innerBox.decoration as BoxDecoration;
-      expect(decoration.color, expectedFill);
+          .glassFill(opacity: 1);
+      expect(_glassGradient(tester).colors, [
+        Color.lerp(tint, Colors.white, 0.36)!.withValues(alpha: 0.60),
+        tint.withValues(alpha: 0.76),
+      ]);
     });
 
     testWidgets('applies padding and delivers taps to InkWell inside', (
@@ -164,4 +226,17 @@ void main() {
       expect(tapped, isTrue);
     });
   });
+}
+
+LinearGradient _glassGradient(WidgetTester tester) {
+  final innerBox = tester.widget<DecoratedBox>(
+    find.descendant(
+      of: find.byType(BackdropFilter),
+      matching: find.byType(DecoratedBox),
+    ),
+  );
+  final decoration = innerBox.decoration as BoxDecoration;
+  expect(decoration.color, isNull);
+  expect(decoration.gradient, isA<LinearGradient>());
+  return decoration.gradient! as LinearGradient;
 }

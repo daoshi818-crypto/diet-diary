@@ -1,3 +1,4 @@
+import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
 import 'package:opennutritracker/features/meal_detail/util/food_entry_preferences.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -6,7 +7,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
-import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/presentation/widgets/image_full_screen.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
@@ -100,6 +100,19 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       intakeTypeEntity = args.intakeTypeEntity;
       _usesImperialUnits = args.usesImperialUnits;
       _logTray = args.logTray;
+      _mealDetailBloc.add(LoadDailyTotalsEvent(_day));
+      if (args.initialSelection case final selection?) {
+        _initialQuantity = quantityTextController.text = selection.$1;
+        _initialUnit = selection.$2;
+        _userChangedSelection = true;
+        _mealDetailBloc.add(
+          UpdateKcalEvent(
+            meal: meal,
+            totalQuantity: selection.$1,
+            selectedUnit: selection.$2,
+          ),
+        );
+      }
       _argumentsRead = true;
 
       // Thin OFF search results get hydrated to the full product record
@@ -109,7 +122,6 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     }
 
     if (_initialUnit.isEmpty) {
-      _mealDetailBloc.add(LoadDailyTotalsEvent(_day));
       _applyInitialSelection();
     }
 
@@ -172,16 +184,45 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   /// default now that serving data exists); otherwise just recompute totals
   /// against the fuller nutriments while keeping the user's selection.
   void _onMealHydrated(MealEntity full) {
+    final previousMeal = meal;
+    var unit = _mealDetailBloc.state.selectedUnit;
     setState(() {
       _sourceMeal = full;
       meal = FoodEntryPreferences.current?.withCustomPortions(full) ?? full;
     });
     if (_userChangedSelection) {
+      if (isPortionUnit(unit) && unit != defaultServingUnit) {
+        final index = effectivePortionIndex(unit);
+        if (index >= 0 && index < previousMeal.portions.length) {
+          final chosen = previousMeal.portions[index];
+          var next = meal.portions.indexWhere(
+            (p) => p.label == chosen.label && p.gramWeight == chosen.gramWeight,
+          );
+          if (next < 0) {
+            next = meal.portions.length;
+            meal = meal.withPortions([...meal.portions, chosen]);
+          }
+          unit = portionUnit(next);
+        } else if (previousMeal.scalableServingQuantity
+            case final previousSize?) {
+          if (meal.portions.isNotEmpty ||
+              meal.scalableServingQuantity != previousSize) {
+            final baseAmount =
+                (double.tryParse(
+                      quantityTextController.text.replaceAll(',', '.'),
+                    ) ??
+                    0) *
+                previousSize;
+            unit = meal.isLiquid ? 'ml' : 'g';
+            quantityTextController.text = baseAmount.toString();
+          }
+        }
+      }
       _mealDetailBloc.add(
         UpdateKcalEvent(
           meal: meal,
           totalQuantity: quantityTextController.text,
-          selectedUnit: _mealDetailBloc.state.selectedUnit,
+          selectedUnit: unit,
         ),
       );
     } else {
@@ -204,6 +245,14 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       child: Scaffold(
         backgroundColor: palette.canvas,
         appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          flexibleSpace: const GlassSurface(
+            intensity: GlassIntensity.subtle,
+            borderRadius: BorderRadius.zero,
+            showShadow: false,
+            child: SizedBox.expand(),
+          ),
           title: Text(
             S.of(context).loggingChooseAmount,
             maxLines: 1,
@@ -216,9 +265,24 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
             ),
             Semantics(
               identifier: 'meal-detail-edit',
-              child: IconButton(
-                tooltip: S.of(context).editMealLabel,
+              child: TextButton.icon(
                 icon: const Icon(Icons.edit_rounded),
+                label: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width * .30,
+                  ),
+                  child: Text(
+                    S.of(context).foodEditNutritionAndUnits,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                style: TextButton.styleFrom(
+                  shape: const StadiumBorder(),
+                  backgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.primaryContainer,
+                ),
                 onPressed: () => Navigator.of(context).pushNamed(
                   NavigationOptions.editMealRoute,
                   arguments: EditMealScreenArguments(
@@ -249,6 +313,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                     setState(() => meal = updated);
                     return meal;
                   },
+            onMealTypeChanged: (type) => intakeTypeEntity = type,
             onQuantityOrUnitChanged: onQuantityOrUnitChanged,
             logTray: _logTray,
             layoutBuilder: (context, editor, actions) => LayoutBuilder(
@@ -258,7 +323,12 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                   context,
                   state,
                   editor,
-                  compact ? actions : null,
+                  compact
+                      ? GlassSurface(
+                          intensity: GlassIntensity.regular,
+                          child: actions,
+                        )
+                      : null,
                 );
                 return Center(
                   child: ConstrainedBox(
@@ -267,7 +337,13 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                       children: [
                         Expanded(child: content),
                         if (!compact)
-                          Material(color: palette.surface, child: actions),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                            child: GlassSurface(
+                              intensity: GlassIntensity.regular,
+                              child: actions,
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -289,7 +365,13 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     final palette = Theme.of(context).brightness == Brightness.dark
         ? AppPalette.dark
         : AppPalette.light;
-    final s = S.of(context);
+    final amount = double.tryParse(state.totalQuantityConverted) ?? 0;
+    final referenceLabel = logTrayAmountLabel(
+      context,
+      amount,
+      meal.isLiquid ? 'ml' : 'g',
+      meal,
+    );
     final imageUrl = meal.mainImageUrl;
     return ListView(
       key: const ValueKey('meal-detail-content'),
@@ -350,9 +432,14 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           UnsplashCreditLine(imageUrl: imageUrl),
         ],
         const SizedBox(height: 24),
-        AppCard(padding: const EdgeInsets.all(16), child: editor),
+        AppCard(
+          variant: AppCardVariant.outlined,
+          padding: const EdgeInsets.all(16),
+          child: editor,
+        ),
         const SizedBox(height: 16),
         AppCard(
+          variant: AppCardVariant.outlined,
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -374,83 +461,28 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                       color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
-                  MealValueUnitText(
-                    value: double.tryParse(state.totalQuantityConverted) ?? 0,
-                    meal: meal,
-                    displayUnit: meal.isLiquid ? 'ml' : 'g',
-                    usesImperialUnits: _usesImperialUnits,
-                    textStyle: Theme.of(context).textTheme.bodyMedium,
-                    prefix: '/ ',
-                  ),
+                  Text(referenceLabel),
                 ],
               ),
               const SizedBox(height: 20),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final columns =
-                      constraints.maxWidth < 280 ||
-                          MediaQuery.textScalerOf(context).scale(16) > 24
-                      ? 1
-                      : 3;
-                  return Wrap(
-                    spacing: 12,
-                    runSpacing: 16,
-                    children: [
-                      for (final item in [
-                        (
-                          s.carbsLabel,
-                          meal.nutriments.carbohydrates100 == null
-                              ? null
-                              : state.totalCarbs,
-                          palette.carbs,
-                        ),
-                        (
-                          s.fatLabel,
-                          meal.nutriments.fat100 == null
-                              ? null
-                              : state.totalFat,
-                          palette.fat,
-                        ),
-                        (
-                          s.proteinLabel,
-                          meal.nutriments.proteins100 == null
-                              ? null
-                              : state.totalProtein,
-                          palette.protein,
-                        ),
-                      ])
-                        SizedBox(
-                          width:
-                              (constraints.maxWidth - (columns - 1) * 12) /
-                              columns,
-                          child: MealDetailMacroNutrients(
-                            typeString: item.$1,
-                            value: item.$2,
-                            color: item.$3,
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
+              if (state.dayKcalGoal > 0) ...[
+                DailyKcalOverview(
+                  dayKcalConsumed: state.dayKcalConsumed,
+                  dayKcalGoal: state.dayKcalGoal,
+                  currentSelectionKcal: state.totalKcal,
+                ),
+                const SizedBox(height: 12),
+              ],
+              PortionMacroCards(meal: meal, amount: amount),
             ],
           ),
         ),
-        if (state.dayKcalGoal > 0) ...[
-          const SizedBox(height: 16),
-          AppCard(
-            padding: const EdgeInsets.all(16),
-            child: DailyKcalOverview(
-              dayKcalConsumed: state.dayKcalConsumed,
-              dayKcalGoal: state.dayKcalGoal,
-              currentSelectionKcal: state.totalKcal,
-            ),
-          ),
-        ],
         const SizedBox(height: 24),
         if (state.isHydrating) const LinearProgressIndicator(minHeight: 2),
         MealDetailNutrimentsTable(
           product: meal,
+          referenceAmount: amount,
+          referenceLabel: referenceLabel,
           usesImperialUnits: _usesImperialUnits,
           servingQuantity: meal.servingQuantity,
           servingUnit: meal.servingUnit,
@@ -495,6 +527,7 @@ class MealDetailScreenArguments {
   /// The add-food screen's "To log" list. With one, the button adds the food
   /// to it and returns there instead of logging.
   final LogTray? logTray;
+  final (String, String)? initialSelection;
 
   MealDetailScreenArguments(
     this.mealEntity,
@@ -502,5 +535,6 @@ class MealDetailScreenArguments {
     this.day,
     this.usesImperialUnits, {
     this.logTray,
+    this.initialSelection,
   });
 }

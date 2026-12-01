@@ -13,6 +13,7 @@ class MealSearchBar extends StatefulWidget {
   // Nullable so callers that don't surface a barcode flow (e.g. the recipe
   // ingredient picker) can omit the suffix icon entirely.
   final Function()? onBarcodePressed;
+  final String barcodeIdentifier;
   final bool compact;
 
   const MealSearchBar({
@@ -21,6 +22,7 @@ class MealSearchBar extends StatefulWidget {
     required this.onSearchSubmit,
     required this.onBarcodePressed,
     this.onSearchChanged,
+    this.barcodeIdentifier = 'meal-search-barcode',
     this.compact = false,
   });
 
@@ -78,7 +80,8 @@ class _MealSearchBarState extends State<MealSearchBar> {
                 ),
                 suffixIcon: widget.onBarcodePressed != null
                     ? Semantics(
-                        identifier: 'meal-search-barcode',
+                        identifier: widget.barcodeIdentifier,
+                        container: true,
                         child: IconButton(
                           icon: Icon(
                             CustomIcons.barcode_scan,

@@ -1,3 +1,6 @@
+import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_macro_nutrients.dart';
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
@@ -24,6 +27,7 @@ class FoodQuantityDialog extends StatefulWidget {
   final bool usesImperialUnits;
   final IntakeEntity? editingIntake;
   final bool asBottomSheet;
+  final LogTray? detailLogTray;
   final LogTrayItem? initialItem;
   final (double, String)? initialQuantity;
   final bool requireQuantity;
@@ -39,6 +43,7 @@ class FoodQuantityDialog extends StatefulWidget {
     required this.usesImperialUnits,
     this.editingIntake,
     this.asBottomSheet = false,
+    this.detailLogTray,
     this.initialItem,
     this.initialQuantity,
     this.requireQuantity = false,
@@ -87,6 +92,21 @@ class _FoodQuantityDialogState extends State<FoodQuantityDialog> {
             ? UnitDropdownItem.flOz.toString()
             : UnitDropdownItem.oz.toString();
         quantity = 1;
+      }
+    }
+    if (edit != null) {
+      if (edit.unit == 'serving' && edit.meal.scalableServingQuantity != null) {
+        final size = edit.meal.scalableServingQuantity!;
+        final spec = meal.portions.indexWhere(
+          (p) => p.label == edit.meal.servingSize && p.gramWeight == size,
+        );
+        if (spec >= 0 || meal.portions.isEmpty) {
+          _unit = spec < 0 ? 'serving' : portionUnit(spec);
+          quantity = edit.amount / size;
+        }
+      } else if (['g', 'ml', 'oz', 'fl.oz'].contains(edit.unit)) {
+        _unit = edit.unit;
+        quantity = edit.amount / convertQuantityToBaseUnit(1, _unit, meal);
       }
     }
     if (edit == null) {
@@ -258,6 +278,16 @@ class _FoodQuantityDialogState extends State<FoodQuantityDialog> {
         ? convertQuantityToBaseUnit(amount, _unit, _food)
         : 0.0;
     final meal = _meal;
+    final baseUnit = meal.isLiquid ? s.milliliterUnit : s.gramUnit;
+    final equivalent = '${_number(base)} $baseUnit';
+    final subtitle = [
+      if (meal.brands?.trim().isNotEmpty == true) meal.brands!.trim(),
+      if (meal.mealQuantity?.trim().isNotEmpty == true)
+        [
+          meal.mealQuantity!,
+          if (meal.mealUnit != null) meal.mealUnit!,
+        ].join(' '),
+    ].join(' · ');
     final content = MealDetailBottomSheet(
       product: meal,
       requireCompleteNutrition: widget.requireCompleteNutrition,
@@ -277,12 +307,44 @@ class _FoodQuantityDialogState extends State<FoodQuantityDialog> {
       selectedUnit: _unit,
       usesImperialUnits: widget.usesImperialUnits,
       onQuantityOrUnitChanged: _update,
+      onOpenDetails: widget.detailLogTray == null
+          ? null
+          : (type) {
+              final nav = Navigator.of(context);
+              final args = MealDetailScreenArguments(
+                meal,
+                type,
+                widget.day,
+                widget.usesImperialUnits,
+                logTray: widget.detailLogTray,
+                initialSelection: (_quantity.text, _unit),
+              );
+              nav.pop();
+              nav.pushNamed(NavigationOptions.mealDetailRoute, arguments: args);
+            },
       confirmLabel:
           widget.confirmLabel ??
           (widget.editingIntake != null || widget.initialItem != null
               ? s.buttonSaveLabel
-              : s.loggingConfirmAmount),
-      onSelectionConfirmed: (item) async => Navigator.of(context).pop(item),
+              : widget.detailLogTray == null
+              ? s.loggingConfirmAmount
+              : s.foodQuantityConfirmToList),
+      onSelectionConfirmed: (item) async {
+        if (widget.editingIntake == null) {
+          Navigator.of(context).pop(item);
+          return;
+        }
+        Navigator.of(context).pop(
+          LogTrayItem(
+            meal: recordedPortion(item.meal, item.selectionUnit ?? item.unit),
+            unit: item.unit,
+            selectionUnit: item.selectionUnit,
+            amount: item.amount,
+            intakeType: item.intakeType,
+            amountLabel: item.amountLabel,
+          ),
+        );
+      },
       layoutBuilder: (context, editor, actions) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -300,6 +362,38 @@ class _FoodQuantityDialogState extends State<FoodQuantityDialog> {
               fontFeatures: kTabularFigures,
             ),
           ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                isPortionUnit(_unit)
+                    ? s.foodQuantityPortionSummary(
+                        _quantity.text,
+                        logTrayUnitLabel(context, _unit, meal),
+                        equivalent,
+                      )
+                    : logTrayAmountLabel(context, amount ?? 0, _unit, meal),
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  child: Text(s.foodQuantityEquivalent(equivalent)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          PortionMacroCards(meal: meal, amount: base),
           const SizedBox(height: 16),
           editor,
           if (widget.editingIntake != null) _nutritionEditor(context),
@@ -328,19 +422,42 @@ class _FoodQuantityDialogState extends State<FoodQuantityDialog> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  Container(
+                    margin: const EdgeInsets.only(top: 8),
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: palette.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            widget.meal.name ?? '?',
-                            style: theme.textTheme.titleLarge,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.meal.name ?? '?',
+                                style: theme.textTheme.titleLarge,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (subtitle.isNotEmpty)
+                                Text(
+                                  subtitle,
+                                  style: theme.textTheme.bodySmall,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                            ],
                           ),
                         ),
                         Semantics(
                           identifier: 'food-quantity-close',
-                          child: IconButton(
+                          child: IconButton.filledTonal(
                             tooltip: s.dialogCloseLabel,
                             onPressed: () => Navigator.of(context).pop(),
                             icon: const Icon(Icons.close_rounded),
@@ -389,6 +506,7 @@ Future<LogTrayItem?> showFoodQuantitySheet({
   required DateTime day,
   required IntakeTypeEntity type,
   required bool usesImperialUnits,
+  LogTray? detailLogTray,
   IntakeEntity? editingIntake,
   LogTrayItem? initialItem,
   (double, String)? initialQuantity,
@@ -407,6 +525,7 @@ Future<LogTrayItem?> showFoodQuantitySheet({
     type: type,
     usesImperialUnits: usesImperialUnits,
     editingIntake: editingIntake,
+    detailLogTray: detailLogTray,
     initialItem: initialItem,
     initialQuantity: initialQuantity,
     requireQuantity: requireQuantity,

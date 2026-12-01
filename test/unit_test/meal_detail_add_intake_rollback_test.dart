@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
@@ -13,6 +14,8 @@ import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dar
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_portion_entity.dart';
+import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 
 /// The intake box and the day's row. The totals stand for the cached Hive
@@ -140,6 +143,28 @@ void main() {
   });
 
   tearDown(() => bloc.close());
+
+  test('diary snapshot keeps the chosen portion after reopening', () async {
+    final meal = _toast.withPortions(const [
+      MealPortionEntity(label: 'Thin', gramWeight: 30, localized: true),
+      MealPortionEntity(label: 'Thick', gramWeight: 50, localized: true),
+    ]);
+    await bloc.addLocalIntake(
+      portionUnit(1),
+      100,
+      IntakeTypeEntity.breakfast,
+      meal,
+      DateTime(2026, 10, 24),
+    );
+    final saved = IntakeEntity.fromIntakeDBO(
+      IntakeDBO.fromIntakeEntity(store.intakes.values.single),
+    );
+    expect(saved.unit, storedUnit(portionUnit(1)));
+    expect(saved.meal.servingSize, 'Thick');
+    expect(saved.meal.servingQuantity, 50);
+    expect(saved.amount, 100);
+    expect(saved.totalKcal, 200);
+  });
 
   Future<void> logToast() => bloc.addIntake(
     _FakeContext(),

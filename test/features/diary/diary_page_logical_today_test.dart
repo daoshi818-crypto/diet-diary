@@ -44,8 +44,7 @@ class _Config extends Fake implements GetConfigUsecase {
 
 class _NoIntakes extends Fake implements GetIntakeUsecase {
   @override
-  Future<Set<String>> getDayKeysWithIntakes(int offsetTotalMinutes) async =>
-      {};
+  Future<Set<String>> getDayKeysWithIntakes(int offsetTotalMinutes) async => {};
 }
 
 class _NoTrackedDays extends Fake implements GetTrackedDayUsecase {
@@ -154,6 +153,22 @@ void main() {
     );
     expect(table.currentDay, _logicalToday);
     expect(calendarDayBloc.loadedDays, [_logicalToday]);
+  });
+
+  testWidgets('the calendar pill returns to the logical day', (tester) async {
+    await pumpDiary(tester);
+    final jump = find.bySemanticsIdentifier('diary-jump-today');
+    expect(jump, findsNothing);
+    calendar(tester).onDateSelected(DateTime.utc(2026, 10, 3), const {});
+    await pumpFrames(tester);
+    expect(
+      find.descendant(of: jump, matching: find.byType(TextButton)),
+      findsOneWidget,
+    );
+    await tester.tap(jump);
+    await pumpFrames(tester);
+    expect(calendar(tester).selectedDate, _logicalToday);
+    expect(jump, findsNothing);
   });
 
   testWidgets('follows today when the boundary moves', (tester) async {
