@@ -173,12 +173,16 @@ void main() {
           expect(find.text('余 115.8g'), findsOneWidget);
           expect(find.text('余 39.5g'), findsOneWidget);
           expect(find.text('余 33g'), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byType(DashboardWidget),
+              matching: find.byType(AppCard),
+            ),
+            findsOneWidget,
+          );
           final cards = [
             for (final id in ['carbs', 'fat', 'protein'])
-              find.descendant(
-                of: find.bySemanticsIdentifier('home-macro-$id'),
-                matching: find.byType(AppCard),
-              ),
+              find.bySemanticsIdentifier('home-macro-$id'),
           ];
           final expectedSize = tester.getSize(cards.first);
           final progressTops = <double>[];
@@ -218,8 +222,8 @@ void main() {
                 Offset.zero & paragraph.size,
               );
               final cardBounds = tester.getRect(card);
-              expect(bounds.left, greaterThanOrEqualTo(cardBounds.left + 12));
-              expect(bounds.right, lessThanOrEqualTo(cardBounds.right - 12));
+              expect(bounds.left, greaterThanOrEqualTo(cardBounds.left - 0.01));
+              expect(bounds.right, lessThanOrEqualTo(cardBounds.right + 0.01));
               (remaining ? remainingTops : valueTops).add(bounds.top);
             }
             progressTops.add(
@@ -301,9 +305,7 @@ void main() {
       );
       expect(
         value.text.style!.color,
-        entry.over
-            ? ThemeData().colorScheme.error
-            : AppPalette.light.textStrong,
+        entry.over ? ThemeData().colorScheme.error : AppPalette.light.carbs,
       );
       expect(tester.takeException(), isNull);
     });

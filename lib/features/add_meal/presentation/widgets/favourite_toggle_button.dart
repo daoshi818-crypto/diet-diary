@@ -6,7 +6,7 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_toggle_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
-/// The ☆ that adds [meal] to the Favourites list or takes it off (#1307).
+/// The star button that adds [meal] to the Favourites list or takes it off (#1307).
 /// Starring does not log anything.
 class FavouriteToggleButton extends StatefulWidget {
   final MealEntity meal;

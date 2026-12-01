@@ -151,7 +151,7 @@ void main() {
     expect(find.byType(DropdownButtonFormField<String>), findsNothing);
     await tester.tap(find.text('Portion'));
     await tester.pumpAndSettle();
-    expect(controller.text, '1');
+    expect(controller.text, '0.5');
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Quantity'),
       '1.5',
@@ -165,7 +165,7 @@ void main() {
     expect(result!.selectionUnit, 'serving#4');
   });
 
-  testWidgets('a solid food cannot switch to volume without a conversion', (
+  testWidgets('both metric modes preserve the base amount on a solid food', (
     tester,
   ) async {
     final changes = <String?>[];
@@ -178,7 +178,14 @@ void main() {
     );
     await tester.tap(find.text('Volume'));
     await tester.pumpAndSettle();
-    expect(changes, isEmpty);
+    expect(changes, ['ml']);
+    await tester.tap(find.text('Weight'));
+    await tester.pumpAndSettle();
+    expect(changes, ['ml', 'g']);
+    expect(
+      tester.widget<TextFormField>(find.byType(TextFormField)).controller!.text,
+      '100',
+    );
   });
   testWidgets('confirming two servings returns 60g without writing an intake', (
     tester,

@@ -69,6 +69,7 @@ class _DiaryTableCalendarState extends State<DiaryTableCalendar> {
         Dimens.spacing4,
       ),
       child: AppCard(
+        variant: AppCardVariant.outlined,
         padding: const EdgeInsets.fromLTRB(
           Dimens.spacing8,
           Dimens.spacing12,

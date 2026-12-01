@@ -40,6 +40,7 @@ class FoodCategoryRail extends StatelessWidget {
         ),
         child: Semantics(
           identifier: 'food-category-rail',
+          container: true,
           child: ListView.builder(
             padding: EdgeInsets.fromLTRB(0, 8, 0, bottomPadding),
             itemCount: entries.length,
@@ -57,29 +58,47 @@ class FoodCategoryRail extends StatelessWidget {
                     color: active
                         ? accent.withValues(alpha: 0.13)
                         : Colors.transparent,
-                    borderRadius: Dimens.borderRadiusS,
+                    borderRadius: BorderRadius.circular(14),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       onTap: () =>
                           onSelected(category.id.isEmpty ? null : category.id),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 44),
+                      child: Stack(
                         alignment: Alignment.center,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 10,
-                        ),
-                        child: Text(
-                          category.label,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(
-                                color: active ? accent : palette.textMuted,
-                                fontWeight: active
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
+                        children: [
+                          Container(
+                            width: double.infinity,
+                            constraints: const BoxConstraints(minHeight: 44),
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 10,
+                            ),
+                            child: Text(
+                              category.label,
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    color: active ? accent : palette.textMuted,
+                                    fontWeight: active
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                  ),
+                            ),
+                          ),
+                          if (active)
+                            PositionedDirectional(
+                              start: 0,
+                              child: Container(
+                                width: 3,
+                                height: 16,
+                                decoration: BoxDecoration(
+                                  color: accent,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
                               ),
-                        ),
+                            ),
+                        ],
                       ),
                     ),
                   ),

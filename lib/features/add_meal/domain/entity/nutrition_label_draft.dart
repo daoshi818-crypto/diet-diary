@@ -7,6 +7,10 @@ class NutritionLabelDraft {
   final String brand;
   final double? basisQuantity;
   final String basisUnit;
+  final double? servingQuantity;
+  final bool printedServingBasis;
+  final String servingUnit;
+  final String servingName;
   final double? energy;
   final String energyUnit;
   final double? protein;
@@ -21,6 +25,10 @@ class NutritionLabelDraft {
     this.brand = '',
     this.basisQuantity,
     this.basisUnit = 'g',
+    this.servingQuantity,
+    this.printedServingBasis = false,
+    this.servingUnit = 'g',
+    this.servingName = '',
     this.energy,
     this.energyUnit = 'kcal',
     this.protein,
@@ -53,11 +61,22 @@ class NutritionLabelDraft {
     if (!['g', 'ml'].contains(unit) || !['kcal', 'kJ'].contains(energyUnit)) {
       throw const FormatException('Unsupported nutrition label units');
     }
+    final verified = _verifiedBasis(json, number('basisQuantity'), unit);
+    // Only an explicit per-serving header with a verified physical measure
+    // supplies a serving size. Net weight and counts alone cannot scale it.
+    final perServing =
+        verified != null &&
+        RegExp(
+          r'每份|per\s+serving|serving size',
+          caseSensitive: false,
+        ).hasMatch(text('basisText'));
     return NutritionLabelDraft(
       name: text('name'),
       brand: text('brand'),
-      basisQuantity: _verifiedBasis(json, number('basisQuantity'), unit),
+      basisQuantity: verified,
       basisUnit: unit,
+      printedServingBasis: perServing,
+      servingUnit: unit,
       energy: number('energy'),
       energyUnit: energyUnit,
       protein: number('protein'),
@@ -104,14 +123,24 @@ class NutritionLabelDraft {
     return quantity;
   }
 
+  double? get physicalBasis {
+    if (basisUnit != 'serving') return basisQuantity;
+    if (servingQuantity == null || basisQuantity == null) return null;
+    return basisQuantity! * servingQuantity!;
+  }
+
   bool get canSave {
-    final basis = basisQuantity;
+    final basis = physicalBasis;
     if (name.isEmpty ||
         basis == null ||
         !basis.isFinite ||
         basis <= 0 ||
         basis > 10000 ||
-        !['g', 'ml'].contains(basisUnit) ||
+        !['g', 'ml', 'serving'].contains(basisUnit) ||
+        !['g', 'ml'].contains(servingUnit) ||
+        (servingQuantity != null &&
+            (!servingQuantity!.isFinite || servingQuantity! <= 0)) ||
+        (servingName.isNotEmpty && servingQuantity == null) ||
         !['kcal', 'kJ'].contains(energyUnit)) {
       return false;
     }
@@ -129,17 +158,17 @@ class NutritionLabelDraft {
 
   MealEntity toMeal() {
     if (!canSave) throw const FormatException('Review required label values');
-    final scale = 100 / basisQuantity!;
+    final scale = 100 / physicalBasis!;
     return MealEntity(
       code: IdGenerator.getUniqueID(),
       name: name,
       brands: brand.isEmpty ? null : brand,
       url: null,
       mealQuantity: null,
-      mealUnit: basisUnit,
-      servingQuantity: null,
-      servingUnit: null,
-      servingSize: null,
+      mealUnit: basisUnit == 'serving' ? servingUnit : basisUnit,
+      servingQuantity: servingQuantity,
+      servingUnit: servingQuantity == null ? null : servingUnit,
+      servingSize: servingName.isEmpty ? null : servingName,
       source: MealSourceEntity.custom,
       nutriments: MealNutrimentsEntity(
         energyKcal100: energy! * scale / (energyUnit == 'kJ' ? 4.184 : 1),

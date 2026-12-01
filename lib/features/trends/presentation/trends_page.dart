@@ -368,7 +368,9 @@ class _CaloriesTrendCard extends StatelessWidget {
                         for (final s in spots)
                           LineTooltipItem(
                             s.y.toInt().toString(),
-                            text.labelMedium ?? const TextStyle(),
+                            (text.labelMedium ?? const TextStyle()).copyWith(
+                              fontFeatures: kTabularFigures,
+                            ),
                           ),
                       ],
                     ),
@@ -436,13 +438,34 @@ class _WaterTrendCard extends StatelessWidget {
     final color = palette.waterColor;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final spots = <FlSpot>[];
+    final groups = <BarChartGroupData>[];
+    var maxWater = 0.0;
     var sum = 0;
     var loggedDays = 0;
     for (int i = 0; i < rangeDays; i++) {
-      final day = today.subtract(Duration(days: rangeDays - 1 - i));
+      final day = DateTime(
+        today.year,
+        today.month,
+        today.day - rangeDays + 1 + i,
+      );
       final ml = waterByDay[DateTime(day.year, day.month, day.day)] ?? 0;
-      spots.add(FlSpot(i.toDouble(), _toUnit(ml)));
+      final amount = _toUnit(ml);
+      if (amount > maxWater) maxWater = amount;
+      groups.add(
+        BarChartGroupData(
+          x: i,
+          barRods: [
+            BarChartRodData(
+              toY: amount,
+              color: color,
+              width: (120 / rangeDays).clamp(1.0, 16.0).toDouble(),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(4),
+              ),
+            ),
+          ],
+        ),
+      );
       if (ml > 0) {
         sum += ml;
         loggedDays++;
@@ -450,7 +473,6 @@ class _WaterTrendCard extends StatelessWidget {
     }
     final avgMl = loggedDays == 0 ? 0 : (sum / rangeDays).round();
     final goal = _toUnit(goalMl);
-    final maxWater = spots.fold<double>(0, (m, s) => s.y > m ? s.y : m);
     final maxY = [maxWater, goal].reduce((a, b) => a > b ? a : b) * 1.15 + 1;
 
     return AppCard(
@@ -479,7 +501,7 @@ class _WaterTrendCard extends StatelessWidget {
                           )
                     : S.of(context).waterChipLabel(avgMl, goalMl),
                 style: text.bodySmall?.copyWith(
-                  color: palette.textMuted,
+                  color: color,
                   fontWeight: FontWeight.w700,
                   fontFeatures: kTabularFigures,
                 ),
@@ -491,24 +513,23 @@ class _WaterTrendCard extends StatelessWidget {
             label: S.of(context).trendsWaterLabel,
             child: SizedBox(
               height: 140,
-              child: LineChart(
-                LineChartData(
-                  minX: 0,
-                  maxX: (rangeDays - 1).toDouble(),
+              child: BarChart(
+                BarChartData(
+                  groupsSpace: 0,
                   minY: 0,
                   maxY: maxY,
                   gridData: const FlGridData(show: false),
                   borderData: FlBorderData(show: false),
                   titlesData: const FlTitlesData(show: false),
-                  lineTouchData: LineTouchData(
-                    touchTooltipData: LineTouchTooltipData(
-                      getTooltipItems: (spots) => [
-                        for (final s in spots)
-                          LineTooltipItem(
-                            s.y.round().toString(),
-                            text.labelMedium ?? const TextStyle(),
+                  barTouchData: BarTouchData(
+                    touchTooltipData: BarTouchTooltipData(
+                      getTooltipItem: (group, groupIndex, rod, rodIndex) =>
+                          BarTooltipItem(
+                            rod.toY.round().toString(),
+                            (text.labelMedium ?? const TextStyle()).copyWith(
+                              fontFeatures: kTabularFigures,
+                            ),
                           ),
-                      ],
                     ),
                   ),
                   extraLinesData: goalMl <= 0
@@ -523,20 +544,7 @@ class _WaterTrendCard extends StatelessWidget {
                             ),
                           ],
                         ),
-                  lineBarsData: [
-                    LineChartBarData(
-                      spots: spots,
-                      isCurved: true,
-                      preventCurveOverShooting: true,
-                      color: color,
-                      barWidth: 3,
-                      dotData: FlDotData(show: rangeDays <= 7),
-                      belowBarData: BarAreaData(
-                        show: true,
-                        color: color.withValues(alpha: 0.12),
-                      ),
-                    ),
-                  ],
+                  barGroups: groups,
                 ),
               ),
             ),
@@ -587,7 +595,7 @@ class _MacrosTrendCard extends StatelessWidget {
       ),
     ];
     return AppCard(
-      variant: AppCardVariant.outlined,
+      variant: AppCardVariant.elevated,
       padding: const EdgeInsets.all(Dimens.spacing20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -687,7 +695,10 @@ class _WeightCard extends StatelessWidget {
           if (projection != null)
             Text(
               _projectionLabel(context, projection),
-              style: text.bodySmall?.copyWith(color: palette.textMuted),
+              style: text.bodySmall?.copyWith(
+                color: palette.textMuted,
+                fontFeatures: kTabularFigures,
+              ),
             ),
           const SizedBox(height: Dimens.spacing12),
           WeightTrendChart(

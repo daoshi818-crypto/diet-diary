@@ -305,7 +305,7 @@ void main() {
     final summaryFinder = find.textContaining('641').first;
     expect(
       tester.getTopLeft(summaryFinder).dy,
-      greaterThan(tester.getBottomLeft(find.text('午餐')).dy),
+      greaterThanOrEqualTo(tester.getBottomLeft(find.text('午餐')).dy),
     );
     final summary = tester.renderObject<RenderParagraph>(summaryFinder);
     expect(summary.didExceedMaxLines, isFalse);

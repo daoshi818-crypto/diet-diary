@@ -401,7 +401,7 @@ void main() {
     await tester.pumpWidget(_app([]));
     await tester.pumpAndSettle();
     final entries = [
-      'add-meal-method-barcode',
+      'add-meal-nutrition-label',
       'add-meal-method-local-batch',
       'add-meal-method-ai',
     ].map(find.bySemanticsIdentifier).toList();
@@ -411,7 +411,7 @@ void main() {
       final rect = tester.getRect(entry);
       expect(rect.top, first.top);
       expect(rect.bottom, first.bottom);
-      expect(rect.height, lessThanOrEqualTo(48));
+      expect(rect.height, inInclusiveRange(36, 38));
     }
     expect(find.bySemanticsIdentifier('add-meal-method-photo'), findsNothing);
     expect(

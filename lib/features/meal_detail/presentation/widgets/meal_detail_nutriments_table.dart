@@ -36,17 +36,22 @@ class MealDetailNutrimentsTable extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final textStyleNormal =
-        Theme.of(context).textTheme.bodyMedium?.copyWith(color: palette.textStrong) ??
-            const TextStyle();
-    final textStyleBold = Theme.of(context)
-            .textTheme
-            .bodyMedium
-            ?.copyWith(fontWeight: FontWeight.w700, color: palette.textMuted) ??
+        Theme.of(
+          context,
+        ).textTheme.bodyMedium?.copyWith(color: palette.textStrong) ??
+        const TextStyle();
+    final textStyleBold =
+        Theme.of(context).textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w700,
+          color: palette.textMuted,
+        ) ??
         const TextStyle();
 
-    final headerText = referenceLabel ?? (usesImperialUnits && servingQuantity != null
-        ? "${S.of(context).perServingLabel} (${servingQuantity!.roundToPrecision(1)}${servingUnit ?? 'g/ml'})"
-        : S.of(context).per100gmlLabel);
+    final headerText =
+        referenceLabel ??
+        (usesImperialUnits && servingQuantity != null
+            ? "${S.of(context).perServingLabel} (${servingQuantity!.roundToPrecision(1)}${servingUnit ?? 'g/ml'})"
+            : S.of(context).per100gmlLabel);
 
     final n = product.nutriments;
     final hasMicroData = n.hasMicronutrientData;
@@ -56,11 +61,13 @@ class MealDetailNutrimentsTable extends StatelessWidget {
       children: [
         Text(
           S.of(context).nutritionInfoLabel,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          style: Theme.of(
+            context,
+          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: Dimens.spacing16),
         AppCard(
-          color: palette.surfaceMuted,
+          variant: AppCardVariant.outlined,
           padding: const EdgeInsets.symmetric(
             horizontal: Dimens.spacing16,
             vertical: Dimens.spacing8,
@@ -68,48 +75,53 @@ class MealDetailNutrimentsTable extends StatelessWidget {
           child: Table(
             defaultVerticalAlignment: TableCellVerticalAlignment.middle,
             border: TableBorder(
-              horizontalInside: BorderSide(color: palette.border, width: Dimens.hairline),
+              horizontalInside: BorderSide(
+                color: palette.border,
+                width: Dimens.hairline,
+              ),
             ),
             children: <TableRow>[
-            _getNutrimentsTableRow("", headerText, textStyleBold),
-            _getNutrimentsTableRow(
-              S.of(context).energyLabel,
-              n.energyKcal100 == null
-                  ? missingNutrientPlaceholder
-                  : EnergyDisplay.formatWithUnit(context,
-                      _adjustValueForServing(n.energyKcal100!.toDouble())),
-              textStyleNormal,
-            ),
-            _getNutrimentsTableRow(
-              S.of(context).fatLabel,
-              _formatValue(n.fat100, 'g'),
-              textStyleNormal,
-            ),
-            _getNutrimentsTableRow(
-              '   ${S.of(context).saturatedFatLabel}',
-              _formatValue(n.saturatedFat100, 'g'),
-              textStyleNormal,
-            ),
-            _getNutrimentsTableRow(
-              S.of(context).carbohydrateLabel,
-              _formatValue(n.carbohydrates100, 'g'),
-              textStyleNormal,
-            ),
-            _getNutrimentsTableRow(
-              '    ${S.of(context).sugarLabel}',
-              _formatValue(n.sugars100, 'g'),
-              textStyleNormal,
-            ),
-            _getNutrimentsTableRow(
-              S.of(context).fiberLabel,
-              _formatValue(n.fiber100, 'g'),
-              textStyleNormal,
-            ),
-            _getNutrimentsTableRow(
-              S.of(context).proteinLabel,
-              _formatValue(n.proteins100, 'g'),
-              textStyleNormal,
-            ),
+              _getNutrimentsTableRow("", headerText, textStyleBold),
+              _getNutrimentsTableRow(
+                S.of(context).energyLabel,
+                n.energyKcal100 == null
+                    ? missingNutrientPlaceholder
+                    : EnergyDisplay.formatWithUnit(
+                        context,
+                        _adjustValueForServing(n.energyKcal100!.toDouble()),
+                      ),
+                textStyleNormal,
+              ),
+              _getNutrimentsTableRow(
+                S.of(context).fatLabel,
+                _formatValue(n.fat100, 'g'),
+                textStyleNormal,
+              ),
+              _getNutrimentsTableRow(
+                '   ${S.of(context).saturatedFatLabel}',
+                _formatValue(n.saturatedFat100, 'g'),
+                textStyleNormal,
+              ),
+              _getNutrimentsTableRow(
+                S.of(context).carbohydrateLabel,
+                _formatValue(n.carbohydrates100, 'g'),
+                textStyleNormal,
+              ),
+              _getNutrimentsTableRow(
+                '    ${S.of(context).sugarLabel}',
+                _formatValue(n.sugars100, 'g'),
+                textStyleNormal,
+              ),
+              _getNutrimentsTableRow(
+                S.of(context).fiberLabel,
+                _formatValue(n.fiber100, 'g'),
+                textStyleNormal,
+              ),
+              _getNutrimentsTableRow(
+                S.of(context).proteinLabel,
+                _formatValue(n.proteins100, 'g'),
+                textStyleNormal,
+              ),
             ],
           ),
         ),
@@ -123,10 +135,9 @@ class MealDetailNutrimentsTable extends StatelessWidget {
               tilePadding: EdgeInsets.zero,
               title: Text(
                 S.of(context).micronutrientsLabel,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
               initiallyExpanded: hasMicroData,
               children: [
@@ -139,115 +150,117 @@ class MealDetailNutrimentsTable extends StatelessWidget {
                   child: Table(
                     defaultVerticalAlignment: TableCellVerticalAlignment.middle,
                     border: TableBorder(
-                      horizontalInside:
-                          BorderSide(color: palette.border, width: Dimens.hairline),
+                      horizontalInside: BorderSide(
+                        color: palette.border,
+                        width: Dimens.hairline,
+                      ),
                     ),
                     children: [
-                    // Extended lipid profile
-                    _microRow(
-                      '   ${S.of(context).monounsaturatedFatLabel}',
-                      n.monounsaturatedFat100,
-                      'g',
-                      textStyleNormal,
-                    ),
-                    _microRow(
-                      '   ${S.of(context).polyunsaturatedFatLabel}',
-                      n.polyunsaturatedFat100,
-                      'g',
-                      textStyleNormal,
-                    ),
-                    _microRow(
-                      '   ${S.of(context).transFatLabel}',
-                      n.transFat100,
-                      'g',
-                      textStyleNormal,
-                    ),
-                    _microRow(
-                      S.of(context).cholesterolLabel,
-                      n.cholesterol100,
-                      'mg',
-                      textStyleNormal,
-                    ),
-                    // Minerals
-                    _microRow(
-                      S.of(context).sodiumLabel,
-                      n.sodium100,
-                      'mg',
-                      textStyleNormal,
-                    ),
-                    _microRow(
-                      S.of(context).potassiumLabel,
-                      n.potassium100,
-                      'mg',
-                      textStyleNormal,
-                    ),
-                    _microRow(
-                      S.of(context).magnesiumLabel,
-                      n.magnesium100,
-                      'mg',
-                      textStyleNormal,
-                    ),
-                    _microRow(
-                      S.of(context).calciumLabel,
-                      n.calcium100,
-                      'mg',
-                      textStyleNormal,
-                    ),
-                    _microRow(
-                      S.of(context).ironLabel,
-                      n.iron100,
-                      'mg',
-                      textStyleNormal,
-                    ),
-                    _microRow(
-                      S.of(context).zincLabel,
-                      n.zinc100,
-                      'mg',
-                      textStyleNormal,
-                    ),
-                    _microRow(
-                      S.of(context).phosphorusLabel,
-                      n.phosphorus100,
-                      'mg',
-                      textStyleNormal,
-                    ),
-                    // Vitamins
-                    _microRow(
-                      S.of(context).vitaminALabel,
-                      n.vitaminA100,
-                      'µg',
-                      textStyleNormal,
-                    ),
-                    _microRow(
-                      S.of(context).vitaminCLabel,
-                      n.vitaminC100,
-                      'mg',
-                      textStyleNormal,
-                    ),
-                    _microRow(
-                      S.of(context).vitaminDLabel,
-                      n.vitaminD100,
-                      'µg',
-                      textStyleNormal,
-                    ),
-                    _microRow(
-                      S.of(context).vitaminB6Label,
-                      n.vitaminB6100,
-                      'mg',
-                      textStyleNormal,
-                    ),
-                    _microRow(
-                      S.of(context).vitaminB12Label,
-                      n.vitaminB12100,
-                      'µg',
-                      textStyleNormal,
-                    ),
-                    _microRow(
-                      S.of(context).niacinLabel,
-                      n.niacin100,
-                      'mg',
-                      textStyleNormal,
-                    ),
+                      // Extended lipid profile
+                      _microRow(
+                        '   ${S.of(context).monounsaturatedFatLabel}',
+                        n.monounsaturatedFat100,
+                        'g',
+                        textStyleNormal,
+                      ),
+                      _microRow(
+                        '   ${S.of(context).polyunsaturatedFatLabel}',
+                        n.polyunsaturatedFat100,
+                        'g',
+                        textStyleNormal,
+                      ),
+                      _microRow(
+                        '   ${S.of(context).transFatLabel}',
+                        n.transFat100,
+                        'g',
+                        textStyleNormal,
+                      ),
+                      _microRow(
+                        S.of(context).cholesterolLabel,
+                        n.cholesterol100,
+                        'mg',
+                        textStyleNormal,
+                      ),
+                      // Minerals
+                      _microRow(
+                        S.of(context).sodiumLabel,
+                        n.sodium100,
+                        'mg',
+                        textStyleNormal,
+                      ),
+                      _microRow(
+                        S.of(context).potassiumLabel,
+                        n.potassium100,
+                        'mg',
+                        textStyleNormal,
+                      ),
+                      _microRow(
+                        S.of(context).magnesiumLabel,
+                        n.magnesium100,
+                        'mg',
+                        textStyleNormal,
+                      ),
+                      _microRow(
+                        S.of(context).calciumLabel,
+                        n.calcium100,
+                        'mg',
+                        textStyleNormal,
+                      ),
+                      _microRow(
+                        S.of(context).ironLabel,
+                        n.iron100,
+                        'mg',
+                        textStyleNormal,
+                      ),
+                      _microRow(
+                        S.of(context).zincLabel,
+                        n.zinc100,
+                        'mg',
+                        textStyleNormal,
+                      ),
+                      _microRow(
+                        S.of(context).phosphorusLabel,
+                        n.phosphorus100,
+                        'mg',
+                        textStyleNormal,
+                      ),
+                      // Vitamins
+                      _microRow(
+                        S.of(context).vitaminALabel,
+                        n.vitaminA100,
+                        'µg',
+                        textStyleNormal,
+                      ),
+                      _microRow(
+                        S.of(context).vitaminCLabel,
+                        n.vitaminC100,
+                        'mg',
+                        textStyleNormal,
+                      ),
+                      _microRow(
+                        S.of(context).vitaminDLabel,
+                        n.vitaminD100,
+                        'µg',
+                        textStyleNormal,
+                      ),
+                      _microRow(
+                        S.of(context).vitaminB6Label,
+                        n.vitaminB6100,
+                        'mg',
+                        textStyleNormal,
+                      ),
+                      _microRow(
+                        S.of(context).vitaminB12Label,
+                        n.vitaminB12100,
+                        'µg',
+                        textStyleNormal,
+                      ),
+                      _microRow(
+                        S.of(context).niacinLabel,
+                        n.niacin100,
+                        'mg',
+                        textStyleNormal,
+                      ),
                     ],
                   ),
                 ),

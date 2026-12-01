@@ -27,6 +27,18 @@ class AppModalSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final content = scrollable
+        ? Scrollbar(
+            controller: controller,
+            thumbVisibility: controller != null,
+            child: SingleChildScrollView(
+              controller: controller,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: padding,
+              child: child,
+            ),
+          )
+        : Padding(padding: padding, child: child);
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
@@ -49,19 +61,25 @@ class AppModalSheet extends StatelessWidget {
                       intensity: GlassIntensity.sheet,
                       borderRadius: BorderRadius.circular(26),
                       padding: EdgeInsets.zero,
-                      child: scrollable
-                          ? Scrollbar(
-                              controller: controller,
-                              thumbVisibility: controller != null,
-                              child: SingleChildScrollView(
-                                controller: controller,
-                                keyboardDismissBehavior:
-                                    ScrollViewKeyboardDismissBehavior.onDrag,
-                                padding: padding,
-                                child: child,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10, bottom: 4),
+                            child: Container(
+                              width: 36,
+                              height: 4,
+                              decoration: BoxDecoration(
+                                color: colors.onSurfaceVariant.withValues(
+                                  alpha: 0.30,
+                                ),
+                                borderRadius: BorderRadius.circular(2),
                               ),
-                            )
-                          : Padding(padding: padding, child: child),
+                            ),
+                          ),
+                          Flexible(child: content),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),

@@ -20,6 +20,7 @@ import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/features/meal_detail/util/hydrate_off_meal.dart';
 import 'package:opennutritracker/features/meal_detail/util/meal_quantity_converter.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -70,7 +71,7 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
             event.totalQuantity ?? state.totalQuantityConverted;
         final selectedUnit = event.selectedUnit ?? state.selectedUnit;
 
-        if (selectedUnit.isEmpty || selectedTotalQuantity.isEmpty) {
+        if (selectedUnit.isEmpty) {
           return;
         }
 
@@ -79,9 +80,12 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
         final fatPerUnit = (event.meal.nutriments.fatPerUnit ?? 0);
         final proteinPerUnit = (event.meal.nutriments.proteinsPerUnit ?? 0);
 
-        final quantity = double.parse(
+        final parsed = double.tryParse(
           selectedTotalQuantity.replaceAll(',', '.'),
         );
+        final quantity = parsed != null && parsed.isFinite && parsed > 0
+            ? parsed
+            : 0.0;
 
         // Shared with the bulk-add screen so the two paths cannot drift.
         final convertedQuantity = convertQuantityToBaseUnit(
@@ -189,10 +193,10 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
   ) async {
     final intakeEntity = IntakeEntity(
       id: IdGenerator.getUniqueID(),
-      unit: unit,
+      unit: storedUnit(unit),
       amount: quantity,
       type: type,
-      meal: meal,
+      meal: recordedPortion(meal, unit),
       dateTime: day,
     );
     // Write the intake immediately so the Home/Diary refresh that
