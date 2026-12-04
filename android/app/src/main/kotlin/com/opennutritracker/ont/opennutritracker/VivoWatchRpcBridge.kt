@@ -16,7 +16,7 @@ import org.json.JSONObject
 
 /**
  * Bridges daily nutrition snapshots from Flutter ([CalorieWidgetStore]) to the
- * vivo WATCH GT BlueOS watchface (`com.opennutritracker.watchface.sirimodular`)
+ * vivo WATCH GT BlueOS watchfaces
  * via vivo's official Smart Terminal Device RPC SDK (`device-rpc.aar`).
  *
  * Non-vivo devices or devices without `com.vivo.health` installed fail
@@ -24,6 +24,7 @@ import org.json.JSONObject
  */
 object VivoWatchRpcBridge {
     private const val TAG = "VivoWatchRpcBridge"
+    private const val HEALTH_PACKAGE = "com.vivo.health"
     private const val ENCRY_STR = "aea82b67687b42adaa4a8196fd2e24af"
     private const val PREFS_NAME = "vivo_watch_rpc_cache"
     private const val KEY_LATEST_SNAPSHOT = "latest_diet_snapshot"
@@ -53,6 +54,7 @@ object VivoWatchRpcBridge {
             try {
                 DeviceRpcManager.getInstance().init(
                     ctx,
+                    HEALTH_PACKAGE,
                     ENCRY_STR,
                     object : DeviceRpcManager.InitCallBack {
                         override fun initResult(success: Boolean, msg: String?) {
@@ -151,9 +153,9 @@ object VivoWatchRpcBridge {
     fun getStatus(context: Context): Map<String, Any?> {
         val ctx = context.applicationContext
         val healthPkg = try {
-            DeviceRpcManager.getHealthPackageName()
+            DeviceRpcManager.getHealthPackageName() ?: HEALTH_PACKAGE
         } catch (_: Throwable) {
-            "com.vivo.health"
+            HEALTH_PACKAGE
         }
         return mapOf(
             "initialized" to initialized,
@@ -198,7 +200,7 @@ object VivoWatchRpcBridge {
 
     private fun sendRawPayload(payload: String): Boolean {
         return try {
-            val healthPkg = DeviceRpcManager.getHealthPackageName() ?: "com.vivo.health"
+            val healthPkg = DeviceRpcManager.getHealthPackageName() ?: HEALTH_PACKAGE
             val req = Request.Builder()
                 .action(Constant.Action.ACTION_DEVICE_BUSINESS_DATA)
                 .pkgName(healthPkg)
