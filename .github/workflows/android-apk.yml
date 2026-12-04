@@ -97,6 +97,15 @@ jobs:
           python3 tool/verify_android_apk.py dist/diet-diary.apk --report dist/BUILD_INFO.json
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)
           python3 tool/write_app_update_manifest.py dist/diet-diary.apk --aapt "$aapt" --build "$((1000 + GITHUB_RUN_NUMBER))"
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          if [ -n "$apksigner" ]; then
+            sha256=$("$apksigner" verify --print-certs dist/diet-diary.apk | grep -m1 'SHA-256 digest:' | awk '{print tolower($NF)}')
+            if [ -n "$sha256" ]; then
+              printf '%s\n' "$sha256" > dist/SIGNING_SHA256.txt
+              echo "APK Signing SHA-256 (for vivo watchface PHONE_FINGERPRINT): $sha256"
+              echo "APK Signing SHA-256: \`$sha256\`" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:

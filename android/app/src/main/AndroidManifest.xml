@@ -47,6 +47,8 @@
         </intent>
         <!-- Check whether Health Connect is installed or not -->
         <package android:name="com.google.android.apps.healthdata" />
+        <!-- vivo Health (BlueXlink Device RPC host) visibility on Android 11+ -->
+        <package android:name="com.vivo.health" />
         <intent>
             <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
         </intent>
@@ -139,6 +141,9 @@
         <meta-data
             android:name="health.device.manager.version"
             android:value="1" />
+        <meta-data
+            android:name="vivo.health.rpc.appid"
+            android:value="106187086" />
         <meta-data
             android:name="appid"
             android:value="106187086" />

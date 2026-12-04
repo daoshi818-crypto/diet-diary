@@ -32,7 +32,7 @@ object VivoWatchRpcBridge {
     private var initialized = false
 
     @Volatile
-    private var initAttempted = false
+    private var initInFlight = false
 
     @Volatile
     private var lastInitMessage: String = ""
@@ -46,27 +46,29 @@ object VivoWatchRpcBridge {
     fun ensureInitialized(context: Context) {
         val ctx = context.applicationContext
         appContext = ctx
-        if (initAttempted) return
+        if (initialized || initInFlight) return
         synchronized(this) {
-            if (initAttempted) return
-            initAttempted = true
+            if (initialized || initInFlight) return
+            initInFlight = true
             try {
-                registerReceiverIfNeeded()
                 DeviceRpcManager.getInstance().init(
                     ctx,
                     ENCRY_STR,
                     object : DeviceRpcManager.InitCallBack {
                         override fun initResult(success: Boolean, msg: String?) {
+                            initInFlight = false
                             initialized = success
                             lastInitMessage = msg ?: ""
                             Log.i(TAG, "initResult success=$success msg=$lastInitMessage")
                             if (success) {
+                                registerReceiverIfNeeded()
                                 pushCachedSnapshotIfPresent(ctx)
                             }
                         }
                     },
                 )
             } catch (t: Throwable) {
+                initInFlight = false
                 initialized = false
                 lastInitMessage = t.message ?: t.javaClass.simpleName
                 Log.w(TAG, "DeviceRpcManager init skipped: $lastInitMessage")
@@ -155,7 +157,7 @@ object VivoWatchRpcBridge {
         }
         return mapOf(
             "initialized" to initialized,
-            "initAttempted" to initAttempted,
+            "initInFlight" to initInFlight,
             "lastInitMessage" to lastInitMessage,
             "healthPackage" to healthPkg,
             "hasCachedSnapshot" to (readCachedSnapshot(ctx) != null),
@@ -201,6 +203,7 @@ object VivoWatchRpcBridge {
                 .action(Constant.Action.ACTION_DEVICE_BUSINESS_DATA)
                 .pkgName(healthPkg)
                 .data(payload)
+                .timeout(Constant.DEFAULT_TIMEOUT)
                 .build()
             RpcClient.getInstance().callAsync(
                 req,
