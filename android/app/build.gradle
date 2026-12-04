@@ -163,4 +163,6 @@ dependencies {
     // readRecords is a suspend function, and MainActivity answers the method
     // channel from the main dispatcher.
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
+    // vivo Smart Terminal Device RPC SDK (BlueXlink watchface/watch-app bridge).
+    implementation files('libs/device-rpc.aar')
 }

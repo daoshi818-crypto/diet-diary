@@ -95,6 +95,7 @@ import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:opennutritracker/core/utils/profile_bootstrap.dart';
 import 'package:opennutritracker/core/utils/ont_image_cache_manager.dart';
 import 'package:opennutritracker/core/utils/secure_app_storage_provider.dart';
+import 'package:opennutritracker/core/utils/watch/vivo_watch_sync_service.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
@@ -226,8 +227,13 @@ Future<void> initLocator() async {
 
   // The iOS home-screen widget's App Group copy. One instance for Home,
   // the language picker, delete-all and the profile switch, so they share
-  // the App Group it resolves once from the bundle id.
-  locator.registerLazySingleton<CalorieWidgetStore>(HomeWidgetCalorieStore.new);
+  // the App Group it resolves once from the bundle id. Also mirrors today's
+  // snapshot to the paired vivo WATCH GT BlueOS watchface when present.
+  locator.registerLazySingleton<CalorieWidgetStore>(
+    () => HomeWidgetCalorieStore(
+      onWatchSync: VivoWatchSyncService.instance.syncSnapshot,
+    ),
+  );
 
   // Cache manager
   locator.registerLazySingleton<CacheManager>(

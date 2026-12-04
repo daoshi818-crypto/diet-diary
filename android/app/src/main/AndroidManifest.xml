@@ -135,5 +135,12 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- vivo Smart Terminal Device RPC SDK registration -->
+        <meta-data
+            android:name="health.device.manager.version"
+            android:value="1" />
+        <meta-data
+            android:name="appid"
+            android:value="106187086" />
     </application>
 </manifest>

@@ -37,13 +37,16 @@ abstract class CalorieWidgetStore {
 /// writes (`CalorieWidgetSnapshot.storageKey`).
 class HomeWidgetCalorieStore implements CalorieWidgetStore {
   final Future<String> Function() _bundleId;
+  final Future<void> Function(CalorieWidgetSnapshot? snapshot)? _onWatchSync;
   String? _appGroupId;
   int _generation = 0;
   Future<void> _last = Future.value();
 
   HomeWidgetCalorieStore({
     @visibleForTesting Future<String> Function()? bundleId,
-  }) : _bundleId = bundleId ?? _platformBundleId;
+    Future<void> Function(CalorieWidgetSnapshot? snapshot)? onWatchSync,
+  }) : _bundleId = bundleId ?? _platformBundleId,
+       _onWatchSync = onWatchSync;
 
   static Future<String> _platformBundleId() async =>
       (await PackageInfo.fromPlatform()).packageName;
@@ -71,6 +74,11 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
       CalorieWidgetLabels.storageKey: labels.encodeLanguage(),
       CalorieWidgetSnapshot.storageKey: snapshot.encode(labels),
     });
+    try {
+      await _onWatchSync?.call(snapshot);
+    } catch (_) {
+      // Watch sync failure must never break widget writes.
+    }
   });
 
   /// A null value makes the plugin remove the key, which the extension
@@ -78,7 +86,14 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
   @override
   Future<void> clear() {
     _generation++;
-    return _serially(() => _save({CalorieWidgetSnapshot.storageKey: null}));
+    return _serially(() async {
+      await _save({CalorieWidgetSnapshot.storageKey: null});
+      try {
+        await _onWatchSync?.call(null);
+      } catch (_) {
+        // Watch sync failure must never break widget clearing.
+      }
+    });
   }
 
   /// Without a stored snapshot (before the first Home load, or after a

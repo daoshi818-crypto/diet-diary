@@ -21,6 +21,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val localeChannelName = "com.opennutritracker/locale"
     private val healthRationaleChannelName = "com.opennutritracker/health_rationale"
     private val healthConnectChannelName = "com.opennutritracker/health_connect"
+    private val vivoWatchRpcChannelName = "com.opennutritracker/vivo_watch_rpc"
 
     /**
      * Scope for the Health Connect reads, which are suspend functions.
@@ -145,6 +146,31 @@ class MainActivity : FlutterFragmentActivity() {
                     "setApplicationLocale" -> {
                         setApplicationLocaleTag(call.argument<String?>("tag"))
                         result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        VivoWatchRpcBridge.ensureInitialized(applicationContext)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, vivoWatchRpcChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "pushDietSnapshot" -> {
+                        val json = call.argument<String>("json")
+                        if (json.isNullOrEmpty()) {
+                            result.error("invalid_arguments", "pushDietSnapshot requires json", null)
+                        } else {
+                            result.success(VivoWatchRpcBridge.pushDietSnapshot(applicationContext, json))
+                        }
+                    }
+                    "clearDietSnapshot" -> {
+                        result.success(VivoWatchRpcBridge.clearDietSnapshot(applicationContext))
+                    }
+                    "getStatus" -> {
+                        result.success(VivoWatchRpcBridge.getStatus(applicationContext))
+                    }
+                    "getSigningSha256" -> {
+                        result.success(VivoWatchRpcBridge.getSigningSha256(applicationContext))
                     }
                     else -> result.notImplemented()
                 }
