@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/presentation/widgets/ambient_canvas.dart';
 import 'package:opennutritracker/core/presentation/widgets/food_quantity_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
 import 'package:logging/logging.dart';
@@ -255,176 +256,193 @@ class _AddMealScreenState extends State<AddMealScreen> {
             ? Brightness.light
             : Brightness.dark,
       ),
-      child: Scaffold(
-        extendBody: !compactViewport,
-        resizeToAvoidBottomInset: true,
-        appBar: AppBar(
-          leading: _fullTray
-              ? Semantics(
-                  identifier: 'food-tray-back-to-library',
-                  child: IconButton(
-                    onPressed: () => setState(() => _fullTray = false),
-                    tooltip: S.of(context).loggingFoodLibrary,
-                    icon: const Icon(Icons.arrow_back),
+      child: AmbientCanvas(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          extendBody: !compactViewport,
+          resizeToAvoidBottomInset: true,
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            flexibleSpace: const GlassSurface(
+              intensity: GlassIntensity.subtle,
+              borderRadius: BorderRadius.zero,
+              showShadow: false,
+              showBorder: false,
+              showTopHighlight: false,
+              child: SizedBox.expand(),
+            ),
+            leading: _fullTray
+                ? Semantics(
+                    identifier: 'food-tray-back-to-library',
+                    child: IconButton(
+                      onPressed: () => setState(() => _fullTray = false),
+                      tooltip: S.of(context).loggingFoodLibrary,
+                      icon: const Icon(Icons.arrow_back),
+                    ),
+                  )
+                : null,
+            title: Text(
+              _fullTray
+                  ? S.of(context).foodTrayReview
+                  : S.of(context).loggingFoodLibrary,
+            ),
+            actions: [
+              if (_fullTray)
+                Semantics(
+                  identifier: 'add-meal-tray-clear',
+                  child: TextButton(
+                    onPressed: _logTray.clear,
+                    child: Text(S.of(context).profileTargetWeightClearAction),
                   ),
-                )
-              : null,
-          title: Text(
-            _fullTray
-                ? S.of(context).foodTrayReview
-                : S.of(context).loggingFoodLibrary,
+                ),
+              if (!_fullTray)
+                Semantics(
+                  identifier: 'add-meal-quick-add',
+                  child: TextButton(
+                    onPressed: _onQuickAddPressed,
+                    child: Text(
+                      S.of(context).quickAddCardLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              if (!_fullTray)
+                BlocBuilder<AddMealBloc, AddMealState>(
+                  bloc: _addMealBloc,
+                  builder: (BuildContext context, AddMealState state) {
+                    if (state is AddMealLoadedState) {
+                      return Semantics(
+                        identifier: 'add-meal-custom-add',
+                        child: IconButton(
+                          onPressed: () => _onCustomAddButtonPressed(
+                            state.usesImperialUnits,
+                          ),
+                          icon: const Icon(Icons.add_circle_outline),
+                        ),
+                      );
+                    }
+                    return const SizedBox();
+                  },
+                ),
+            ],
           ),
-          actions: [
-            if (_fullTray)
-              Semantics(
-                identifier: 'add-meal-tray-clear',
-                child: TextButton(
-                  onPressed: _logTray.clear,
-                  child: Text(S.of(context).profileTargetWeightClearAction),
-                ),
-              ),
-            if (!_fullTray)
-              Semantics(
-                identifier: 'add-meal-quick-add',
-                child: TextButton(
-                  onPressed: _onQuickAddPressed,
-                  child: Text(
-                    S.of(context).quickAddCardLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+          bottomNavigationBar: !showTray
+              ? null
+              : Padding(
+                  padding: EdgeInsets.only(bottom: viewInsetsBottom),
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        heightFactor: 1,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 840),
+                          child: _buildTrayFooter(),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            if (!_fullTray)
-              BlocBuilder<AddMealBloc, AddMealState>(
-                bloc: _addMealBloc,
-                builder: (BuildContext context, AddMealState state) {
-                  if (state is AddMealLoadedState) {
-                    return Semantics(
-                      identifier: 'add-meal-custom-add',
-                      child: IconButton(
-                        onPressed: () =>
-                            _onCustomAddButtonPressed(state.usesImperialUnits),
-                        icon: const Icon(Icons.add_circle_outline),
-                      ),
-                    );
-                  }
-                  return const SizedBox();
-                },
-              ),
-          ],
-        ),
-        bottomNavigationBar: !showTray
-            ? null
-            : Padding(
-                padding: EdgeInsets.only(bottom: viewInsetsBottom),
-                child: SafeArea(
+          body: _fullTray
+              ? _buildFullTray(bottomPadding: trayClearance)
+              : SafeArea(
                   top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                    child: Align(
-                      alignment: Alignment.bottomCenter,
-                      heightFactor: 1,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 840),
-                        child: _buildTrayFooter(),
+                  bottom: false,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 840),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final short =
+                              constraints.maxHeight /
+                                  MediaQuery.textScalerOf(context).scale(1) <
+                              230;
+                          final compact = constraints.maxWidth < 600 || short;
+                          return Column(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                child: Column(
+                                  children: [
+                                    const SizedBox(height: 4),
+                                    AddFoodMethodTiles(
+                                      onBarcodePressed: _onBarcodeIconPressed,
+                                      onSnapMealPressed: () =>
+                                          _openBulkAdd(startWithPhoto: true),
+                                      onDescribePressed: () => _openBulkAdd(),
+                                      onLocalBatchPressed: _openLocalBatch,
+                                      describeOpen: false,
+                                      showAi: !_aiHidden,
+                                      compact: compact,
+                                      singleRow: short,
+                                      onNutritionLabelPressed:
+                                          _openNutritionLabel,
+                                    ),
+                                    SizedBox(height: compact ? 4 : 8),
+                                    MealSearchBar(
+                                      searchStringListener:
+                                          _searchStringListener,
+                                      onSearchSubmit: _onSearchSubmit,
+                                      onSearchChanged: _onSearchChanged,
+                                      onBarcodePressed: _aiHidden
+                                          ? null
+                                          : _onBarcodeIconPressed,
+                                      barcodeIdentifier:
+                                          'add-meal-method-barcode',
+                                      compact: compact,
+                                    ),
+                                    SizedBox(height: compact ? 4 : 8),
+                                    _buildSourceChips(
+                                      context,
+                                      palette,
+                                      compact: compact,
+                                    ),
+                                    SizedBox(height: compact ? 4 : 8),
+                                  ],
+                                ),
+                              ),
+                              Expanded(
+                                child: Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    FoodCategoryRail(
+                                      categories: _categories,
+                                      selected: _categoryId,
+                                      bottomPadding: trayClearance,
+                                      onSelected: (id) =>
+                                          setState(() => _categoryId = id),
+                                    ),
+                                    Expanded(
+                                      child: ValueListenableBuilder<String>(
+                                        valueListenable: _searchStringListener,
+                                        builder: (context, query, _) =>
+                                            _buildResults(
+                                              context,
+                                              palette,
+                                              query,
+                                              bottomPadding: trayClearance,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ),
                 ),
-              ),
-        body: _fullTray
-            ? _buildFullTray(bottomPadding: trayClearance)
-            : SafeArea(
-                top: false,
-                bottom: false,
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 840),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final short =
-                            constraints.maxHeight /
-                                MediaQuery.textScalerOf(context).scale(1) <
-                            230;
-                        final compact = constraints.maxWidth < 600 || short;
-                        return Column(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              child: Column(
-                                children: [
-                                  const SizedBox(height: 4),
-                                  AddFoodMethodTiles(
-                                    onBarcodePressed: _onBarcodeIconPressed,
-                                    onSnapMealPressed: () =>
-                                        _openBulkAdd(startWithPhoto: true),
-                                    onDescribePressed: () => _openBulkAdd(),
-                                    onLocalBatchPressed: _openLocalBatch,
-                                    describeOpen: false,
-                                    showAi: !_aiHidden,
-                                    compact: compact,
-                                    singleRow: short,
-                                    onNutritionLabelPressed:
-                                        _openNutritionLabel,
-                                  ),
-                                  SizedBox(height: compact ? 4 : 8),
-                                  MealSearchBar(
-                                    searchStringListener: _searchStringListener,
-                                    onSearchSubmit: _onSearchSubmit,
-                                    onSearchChanged: _onSearchChanged,
-                                    onBarcodePressed: _aiHidden
-                                        ? null
-                                        : _onBarcodeIconPressed,
-                                    barcodeIdentifier:
-                                        'add-meal-method-barcode',
-                                    compact: compact,
-                                  ),
-                                  SizedBox(height: compact ? 4 : 8),
-                                  _buildSourceChips(
-                                    context,
-                                    palette,
-                                    compact: compact,
-                                  ),
-                                  SizedBox(height: compact ? 4 : 8),
-                                ],
-                              ),
-                            ),
-                            Expanded(
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  FoodCategoryRail(
-                                    categories: _categories,
-                                    selected: _categoryId,
-                                    bottomPadding: trayClearance,
-                                    onSelected: (id) =>
-                                        setState(() => _categoryId = id),
-                                  ),
-                                  Expanded(
-                                    child: ValueListenableBuilder<String>(
-                                      valueListenable: _searchStringListener,
-                                      builder: (context, query, _) =>
-                                          _buildResults(
-                                            context,
-                                            palette,
-                                            query,
-                                            bottomPadding: trayClearance,
-                                          ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ),
+        ),
       ),
     );
   }

@@ -42,7 +42,7 @@ TextTheme appTextTheme(AppPalette p) {
     bodySmall: s(12.5, FontWeight.w500, color: p.textMuted, height: 1.32),
     labelLarge: s(15, FontWeight.w700),
     labelMedium: s(13, FontWeight.w700),
-    labelSmall: s(11.5, FontWeight.w700, color: p.textMuted),
+    labelSmall: s(11.5, FontWeight.w600, color: p.textMuted),
   );
 }
 
@@ -210,6 +210,18 @@ ThemeData buildAppTheme(AppPalette p) {
           top: Radius.circular(Dimens.radiusXL),
         ),
       ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: p.brightness == Brightness.dark
+          ? const Color(0xFF36332E)
+          : const Color(0xFF242320),
+      contentTextStyle: text.bodyMedium?.copyWith(color: Colors.white),
+      actionTextColor: p.accent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+      ),
+      elevation: 6,
     ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {

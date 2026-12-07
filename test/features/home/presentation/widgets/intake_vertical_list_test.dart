@@ -253,11 +253,12 @@ void main() {
                 );
               }
             }
-            final foodMenu = identified('intake-item-menu');
-            expect(foodMenu, findsOneWidget);
+            expect(identified('intake-item-menu'), findsNothing);
+            final chevrons = find.byIcon(Icons.chevron_right_rounded);
+            expect(chevrons, findsOneWidget);
             expect(
               tester.getCenter(identified('intake-section-menu').first).dx,
-              closeTo(tester.getCenter(foodMenu).dx, 0.1),
+              closeTo(tester.getCenter(chevrons).dx, 10.0),
             );
             for (final title in ['午餐', '晚餐', '加餐']) {
               expect(
@@ -377,13 +378,12 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(
-      find.descendant(
-        of: find.byKey(const ValueKey('selected')),
-        matching: find.byIcon(Icons.more_vert_rounded),
+      find.byWidgetPredicate(
+        (w) => w is IntakeCard && w.key == const ValueKey('selected'),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Share food'));
+    await tester.tap(find.bySemanticsIdentifier('intake-detail-share'));
     await tester.pumpAndSettle();
 
     final dialog = tester.widget<ShareQrDialog>(find.byType(ShareQrDialog));
@@ -462,13 +462,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(
-      find.descendant(
-        of: find.byKey(const ValueKey('recipe-intake')),
-        matching: find.byIcon(Icons.more_vert_rounded),
+      find.byWidgetPredicate(
+        (w) => w is IntakeCard && w.key == const ValueKey('recipe-intake'),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Share food'));
+    await tester.tap(find.bySemanticsIdentifier('intake-detail-share'));
     await tester.pumpAndSettle();
 
     final dialog = tester.widget<ShareQrDialog>(find.byType(ShareQrDialog));

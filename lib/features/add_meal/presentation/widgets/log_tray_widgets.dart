@@ -53,7 +53,7 @@ class LogTrayList extends StatelessWidget {
                   child: AutoSizeText(
                     S.of(context).logTrayTitle(items.length).toUpperCase(),
                     maxLines: 1,
-                    minFontSize: 10,
+                    minFontSize: 11,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.labelLarge?.copyWith(
                       color: accent,

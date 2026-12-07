@@ -82,10 +82,10 @@ class AppPalette {
     // WCAG AA (~4.6:1) on the light surface — buttons, nav labels and the ring.
     accent: Color(0xFF0E7A4D),
     onAccent: Color(0xFFFFFFFF),
-    carbsColor: Color(0xFFB87410),
-    fatColor: Color(0xFFD05536),
-    proteinColor: Color(0xFF1F8E80),
-    waterColor: Color(0xFF2B8CE6),
+    carbsColor: Color(0xFF9A5D04),
+    fatColor: Color(0xFFBD4224),
+    proteinColor: Color(0xFF147568),
+    waterColor: Color(0xFF1466BA),
     textStrong: Color(0xFF2B2A27),
     // Darkened from #8A857C (~3.5:1) to ~4.6:1 so secondary text passes AA.
     textMuted: Color(0xFF6E685E),
@@ -105,8 +105,8 @@ class AppPalette {
     fatColor: Color(0xFFFF937B),
     proteinColor: Color(0xFF49C9B8),
     waterColor: Color(0xFF64B5F6),
-    textStrong: Color(0xFFECE8E1),
-    textMuted: Color(0xFFA39E94),
+    textStrong: Color(0xFFF2EEE7),
+    textMuted: Color(0xFFA8A298),
   );
 
   /// Returns a copy with the accent swapped for [newAccent] (accent picker or a
@@ -171,7 +171,7 @@ class AppPalette {
     tertiaryContainer: surfaceMuted,
     onTertiaryContainer: textStrong,
     error: brightness == Brightness.light
-        ? const Color(0xFFC4453A)
+        ? const Color(0xFFC4382E)
         : const Color(0xFFFFB4AB),
     onError: brightness == Brightness.light
         ? Colors.white

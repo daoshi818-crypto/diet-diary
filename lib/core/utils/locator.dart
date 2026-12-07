@@ -268,6 +268,8 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       calorieWidgetStore: locator<CalorieWidgetStore>(),
+      addIntakeUsecase: locator<AddIntakeUsecase>(),
+      logUserActivityUsecase: locator<LogUserActivityUsecase>(),
     ),
   );
   locator.registerLazySingleton(

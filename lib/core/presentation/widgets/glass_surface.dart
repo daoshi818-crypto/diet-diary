@@ -26,6 +26,7 @@ class GlassSurface extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
   final bool showShadow;
   final bool showTopHighlight;
+  final bool showBorder;
 
   const GlassSurface({
     super.key,
@@ -35,6 +36,7 @@ class GlassSurface extends StatelessWidget {
     this.padding,
     this.showShadow = true,
     this.showTopHighlight = true,
+    this.showBorder = true,
   });
 
   @override
@@ -117,10 +119,12 @@ class GlassSurface extends StatelessWidget {
                 ],
               ),
               borderRadius: borderRadius,
-              border: Border.all(
-                color: palette.glassBorder,
-                width: Dimens.hairline,
-              ),
+              border: showBorder
+                  ? Border.all(
+                      color: palette.glassBorder,
+                      width: Dimens.hairline,
+                    )
+                  : null,
             ),
             child: surfaceContent,
           ),

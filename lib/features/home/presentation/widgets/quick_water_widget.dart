@@ -149,8 +149,8 @@ class QuickWaterWidget extends StatelessWidget {
                     tooltip: addCupLabel,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(
-                      width: 38,
-                      height: 38,
+                      width: 44,
+                      height: 44,
                     ),
                     onPressed: () => locator<HomeBloc>().addWaterIntake(cupMl),
                     icon: Ink(

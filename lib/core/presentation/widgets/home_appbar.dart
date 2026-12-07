@@ -6,12 +6,11 @@ import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
-import 'package:opennutritracker/generated/l10n.dart';
 
 class HomeAppbar extends StatelessWidget implements PreferredSizeWidget {
-  final VoidCallback onScan;
+  final VoidCallback? onScan;
 
-  const HomeAppbar({super.key, required this.onScan});
+  const HomeAppbar({super.key, this.onScan});
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +29,8 @@ class HomeAppbar extends StatelessWidget implements PreferredSizeWidget {
         intensity: GlassIntensity.subtle,
         borderRadius: BorderRadius.zero,
         showShadow: false,
+        showBorder: false,
+        showTopHighlight: false,
         child: SizedBox.expand(),
       ),
       title: Row(
@@ -52,7 +53,7 @@ class HomeAppbar extends StatelessWidget implements PreferredSizeWidget {
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
-                      minFontSize: 10,
+                      minFontSize: 11,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -65,7 +66,7 @@ class HomeAppbar extends StatelessWidget implements PreferredSizeWidget {
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: palette.textMuted,
                         ),
-                        minFontSize: 8,
+                        minFontSize: 11,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -77,34 +78,6 @@ class HomeAppbar extends StatelessWidget implements PreferredSizeWidget {
           ),
         ],
       ),
-      actions: [
-        Padding(
-          padding: const EdgeInsetsDirectional.only(end: 10),
-          child: Semantics(
-            identifier: 'home-scan-label',
-            child: IconButton(
-              tooltip: S.of(context).labelScanTitle,
-              onPressed: onScan,
-              padding: EdgeInsets.zero,
-              icon: Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: palette.surface,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: palette.border),
-                ),
-                child: Icon(
-                  Icons.document_scanner_outlined,
-                  size: 18,
-                  color: palette.textStrong,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 

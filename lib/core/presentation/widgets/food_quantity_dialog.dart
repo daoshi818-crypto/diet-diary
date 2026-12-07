@@ -426,17 +426,19 @@ class _FoodQuantityDialogState extends State<FoodQuantityDialog> {
             child: GlassSurface(
               intensity: GlassIntensity.sheet,
               borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(26),
+                top: Radius.circular(28),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    margin: const EdgeInsets.only(top: 8),
+                    margin: const EdgeInsets.only(top: 10),
                     width: 36,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: palette.border,
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.onSurfaceVariant.withValues(alpha: 0.30),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -468,6 +470,9 @@ class _FoodQuantityDialogState extends State<FoodQuantityDialog> {
                           identifier: 'food-quantity-close',
                           child: IconButton.filledTonal(
                             tooltip: s.dialogCloseLabel,
+                            style: IconButton.styleFrom(
+                              minimumSize: const Size.square(44),
+                            ),
                             onPressed: () => Navigator.of(context).pop(),
                             icon: const Icon(Icons.close_rounded),
                           ),

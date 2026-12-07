@@ -2000,5 +2000,8 @@
         "type": "String"
       }
     }
-  }
+  },
+  "homeDragDeleteHint": "Drop here to delete",
+  "homeDragDeleteReady": "Release to delete",
+  "undoActionLabel": "Undo"
 }

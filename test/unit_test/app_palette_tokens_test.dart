@@ -9,7 +9,7 @@ void main() {
       'light and dark palettes expose calibrated surfaceSubtle and waterColor',
       () {
         expect(AppPalette.light.surfaceSubtle, const Color(0xFFF3EFE7));
-        expect(AppPalette.light.waterColor, const Color(0xFF2B8CE6));
+        expect(AppPalette.light.waterColor, const Color(0xFF1466BA));
         expect(AppPalette.light.water, AppPalette.light.waterColor);
 
         expect(AppPalette.dark.surfaceSubtle, const Color(0xFF2B2925));

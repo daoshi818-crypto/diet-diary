@@ -204,8 +204,11 @@ void main() {
             );
             final close = tester.getRect(_id('logging-hub-close'));
             expect(panel.top, greaterThanOrEqualTo(0));
-            expect(panel.bottom, lessThanOrEqualTo(close.top - 8));
-            expect(close.bottom, lessThanOrEqualTo(size.height - 24));
+            expect(close.top, greaterThanOrEqualTo(panel.top));
+            expect(close.bottom, lessThanOrEqualTo(panel.bottom));
+            expect(close.width, greaterThanOrEqualTo(44));
+            expect(close.height, greaterThanOrEqualTo(44));
+            expect(panel.bottom, lessThanOrEqualTo(size.height - 24));
             expect(tester.takeException(), isNull);
             if (const bool.fromEnvironment('GENERATE_GOAL_PREVIEW')) {
               await tester.runAsync(() async {

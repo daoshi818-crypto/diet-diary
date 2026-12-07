@@ -50,59 +50,55 @@ class AppModalSheet extends StatelessWidget {
             heightFactor: 1,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Flexible(
-                    fit: FlexFit.loose,
-                    child: GlassSurface(
-                      key: panelKey,
-                      intensity: GlassIntensity.sheet,
-                      borderRadius: BorderRadius.circular(26),
-                      padding: EdgeInsets.zero,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
+              child: GlassSurface(
+                key: panelKey,
+                intensity: GlassIntensity.sheet,
+                borderRadius: BorderRadius.circular(28),
+                padding: EdgeInsets.zero,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 8, 0),
+                      child: Stack(
+                        alignment: Alignment.center,
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 10, bottom: 4),
-                            child: Container(
-                              width: 36,
-                              height: 4,
-                              decoration: BoxDecoration(
-                                color: colors.onSurfaceVariant.withValues(
-                                  alpha: 0.30,
+                          Container(
+                            width: 36,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: colors.onSurfaceVariant.withValues(
+                                alpha: 0.30,
+                              ),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                          Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Semantics(
+                              identifier:
+                                  closeIdentifier ?? '$identifier-close',
+                              container: true,
+                              child: IconButton.filledTonal(
+                                tooltip: S.of(context).dialogCloseLabel,
+                                style: IconButton.styleFrom(
+                                  minimumSize: const Size.square(44),
+                                  backgroundColor: colors.surfaceContainerHigh,
+                                  foregroundColor: colors.onSurface,
                                 ),
-                                borderRadius: BorderRadius.circular(2),
+                                onPressed:
+                                    onClose ??
+                                    () => Navigator.of(context).pop(),
+                                icon: const Icon(Icons.close_rounded, size: 20),
                               ),
                             ),
                           ),
-                          Flexible(child: content),
                         ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: Semantics(
-                      identifier: closeIdentifier ?? '$identifier-close',
-                      child: GlassSurface(
-                        intensity: GlassIntensity.regular,
-                        borderRadius: BorderRadius.circular(24),
-                        child: IconButton(
-                          tooltip: S.of(context).dialogCloseLabel,
-                          style: IconButton.styleFrom(
-                            fixedSize: const Size.square(48),
-                            foregroundColor: colors.onSurface,
-                          ),
-                          onPressed:
-                              onClose ?? () => Navigator.of(context).pop(),
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                    Flexible(child: content),
+                  ],
+                ),
               ),
             ),
           ),

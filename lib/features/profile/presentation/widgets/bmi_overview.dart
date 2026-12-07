@@ -74,48 +74,41 @@ class BMIOverview extends StatelessWidget {
               ),
             ),
             const SizedBox(width: Dimens.spacing4),
-            InkWell(
-              borderRadius: Dimens.borderRadiusS,
+            IconButton(
+              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+              padding: EdgeInsets.zero,
               // Opens the transparency screen showing the BMI formula with
               // the user's own numbers and the full WHO classification —
               // richer than the static dialog this icon used to show.
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const BmiInfoScreen(),
-                ),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const BmiInfoScreen()),
               ),
-              child: Padding(
-                padding: const EdgeInsets.all(Dimens.spacing4),
-                child: Icon(
-                  Icons.help_outline_rounded,
-                  size: 22,
-                  color: palette.textMuted,
-                ),
+              icon: Icon(
+                Icons.help_outline_rounded,
+                size: 22,
+                color: palette.textMuted,
               ),
             ),
-            InkWell(
-              borderRadius: Dimens.borderRadiusS,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const SourcesScreen(),
-                ),
-              ),
-              child: Tooltip(
-                message: S.of(context).sourcesIconTooltip,
-                child: Padding(
-                  padding: const EdgeInsets.all(Dimens.spacing4),
-                  child: Icon(
-                    Icons.info_outline_rounded,
-                    size: 22,
-                    color: palette.textMuted,
-                  ),
-                ),
+            const SizedBox(width: 4),
+            IconButton(
+              tooltip: S.of(context).sourcesIconTooltip,
+              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+              padding: EdgeInsets.zero,
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const SourcesScreen())),
+              icon: Icon(
+                Icons.info_outline_rounded,
+                size: 22,
+                color: palette.textMuted,
               ),
             ),
           ],
         ),
         Text(
-          S.of(context).nutritionalStatusRiskLabel(
+          S
+              .of(context)
+              .nutritionalStatusRiskLabel(
                 nutritionalStatus.getRiskStatus(context),
               ),
           style: text.titleMedium?.copyWith(color: palette.textMuted),

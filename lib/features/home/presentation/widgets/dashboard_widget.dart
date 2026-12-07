@@ -109,21 +109,17 @@ class _DashboardWidgetState extends State<DashboardWidget> {
         : '${difference < 0 ? s.homeGoalSurplus : s.homeGoalDeficit} '
               '${EnergyDisplay.formatWithUnit(context, difference.abs())}';
     final supplied = _MiniStat(
-      icon: Icons.arrow_downward_rounded,
       value: '${displaySupplied.round()}',
       label: s.suppliedLabel,
       detail:
           '${s.goalLabel} ${EnergyDisplay.formatWithUnit(context, widget.totalKcalDaily)}',
-      color: palette.proteinColor,
     );
     final burned = _MiniStat(
-      icon: Icons.local_fire_department_rounded,
       value: '${displayBurned.round()}',
       label: s.goalExerciseRecord,
       detail: tdee == null
           ? null
           : '${s.goalTdeeLabel} ${EnergyDisplay.formatWithUnit(context, tdee)}',
-      color: palette.carbsColor,
       trailing: true,
     );
 
@@ -137,7 +133,7 @@ class _DashboardWidgetState extends State<DashboardWidget> {
       child: AppCard(
         variant: AppCardVariant.elevated,
         borderRadius: 26,
-        padding: const EdgeInsets.all(Dimens.spacing12),
+        padding: const EdgeInsets.all(Dimens.spacing16),
         child: Column(
           children: [
             Row(
@@ -176,6 +172,9 @@ class _DashboardWidgetState extends State<DashboardWidget> {
             const SizedBox(height: Dimens.spacing8),
             LayoutBuilder(
               builder: (context, constraints) {
+                final disableAnimations = MediaQuery.disableAnimationsOf(
+                  context,
+                );
                 final gauge = Semantics(
                   identifier: 'home-kcal-gauge',
                   label: '${displayValue.round()} $kcalLabelText',
@@ -197,9 +196,9 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                       onTap: _openKcalGoalInfoScreen,
                       child: CircularPercentIndicator(
                         radius: radius,
-                        lineWidth: 10,
+                        lineWidth: 11,
                         percent: gaugeValue.clamp(0.0, 1.0),
-                        animation: true,
+                        animation: !disableAnimations,
                         // The dashboard's first-ever build of a session (a
                         // cold start, or landing on Home right after
                         // seeding/onboarding) must show the real value
@@ -222,7 +221,9 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                               FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: AnimatedFlipCounter(
-                                  duration: const Duration(milliseconds: 800),
+                                  duration: disableAnimations
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 800),
                                   curve: AppMotion.emphasized,
                                   value: displayValue.round(),
                                   textStyle: textTheme.headlineMedium?.copyWith(
@@ -331,18 +332,14 @@ class _DashboardWidgetState extends State<DashboardWidget> {
 }
 
 class _MiniStat extends StatelessWidget {
-  final IconData icon;
   final String value;
   final String label;
-  final Color color;
   final bool trailing;
   final String? detail;
 
   const _MiniStat({
-    required this.icon,
     required this.value,
     required this.label,
-    required this.color,
     this.trailing = false,
     this.detail,
   });
@@ -350,30 +347,27 @@ class _MiniStat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = isDark ? AppPalette.dark : AppPalette.light;
     return Column(
       crossAxisAlignment: trailing
           ? CrossAxisAlignment.end
           : CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.16),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, color: color, size: 20),
+        Text(
+          label,
+          textAlign: trailing ? TextAlign.end : TextAlign.start,
+          style: textTheme.labelSmall?.copyWith(color: palette.textMuted),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         Text(
           value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: textTheme.titleMedium?.copyWith(fontFeatures: kTabularFigures),
-        ),
-        Text(
-          label,
-          textAlign: trailing ? TextAlign.end : TextAlign.start,
-          style: textTheme.labelSmall,
+          style: textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w800,
+            fontFeatures: kTabularFigures,
+          ),
         ),
         if (detail != null) ...[
           const SizedBox(height: 4),
@@ -381,6 +375,7 @@ class _MiniStat extends StatelessWidget {
             detail!,
             textAlign: trailing ? TextAlign.end : TextAlign.start,
             style: textTheme.labelSmall?.copyWith(
+              color: palette.textMuted,
               fontFeatures: kTabularFigures,
             ),
           ),

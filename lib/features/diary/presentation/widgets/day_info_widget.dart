@@ -412,6 +412,8 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 userActivityList: widget.userActivities,
                 onItemLongPressedCallback: onActivityItemLongPressed,
                 onItemTappedCallback: widget.onEditActivity,
+                onDeleteActivityCallback: (activity) =>
+                    widget.onDeleteActivity(activity, widget.selectedDay),
                 onCopyActivityCallback: _showsCurrentDay
                     ? null
                     : (activity) => widget.onCopyActivity(

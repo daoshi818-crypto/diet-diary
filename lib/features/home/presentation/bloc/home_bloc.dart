@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
@@ -22,6 +23,7 @@ import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
@@ -56,6 +58,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final AddWaterIntakeUsecase _addWaterIntakeUsecase;
   final DeleteWaterIntakeUsecase _deleteWaterIntakeUsecase;
   final CalorieWidgetStore _calorieWidgetStore;
+  final AddIntakeUsecase? _addIntakeUsecase;
+  final LogUserActivityUsecase? _logUserActivityUsecase;
 
   DateTime currentDay = DateTime.now();
 
@@ -76,7 +80,11 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     this._addWaterIntakeUsecase,
     this._deleteWaterIntakeUsecase, {
     CalorieWidgetStore? calorieWidgetStore,
+    AddIntakeUsecase? addIntakeUsecase,
+    LogUserActivityUsecase? logUserActivityUsecase,
   }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
+       _addIntakeUsecase = addIntakeUsecase,
+       _logUserActivityUsecase = logUserActivityUsecase,
        super(HomeInitial()) {
     on<LoadItemsEvent>((event, emit) async {
       emit(HomeLoadingState());
@@ -410,6 +418,44 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
     if (dateTime == null) return;
     _updateDiaryPage(dateTime);
+  }
+
+  bool get canUndoIntake => _addIntakeUsecase != null;
+
+  bool get canUndoActivity => _logUserActivityUsecase != null;
+
+  Future<void> restoreIntakeItem(IntakeEntity intakeEntity) async {
+    final addIntake = _addIntakeUsecase;
+    if (addIntake == null) return;
+    final dateTime = await withTrackedDayLockOnProfile(() async {
+      final dateTime = await _currentLogicalDay();
+      await addIntake.addIntake(intakeEntity);
+      await _addTrackedDayUseCase.addDayCaloriesTracked(
+        dateTime,
+        intakeEntity.totalKcal,
+      );
+      await _addTrackedDayUseCase.addDayMacrosTracked(
+        dateTime,
+        carbsTracked: intakeEntity.totalCarbsGram,
+        fatTracked: intakeEntity.totalFatsGram,
+        proteinTracked: intakeEntity.totalProteinsGram,
+      );
+      return dateTime;
+    });
+    if (dateTime == null) return;
+    _updateDiaryPage(dateTime);
+    add(const LoadItemsEvent());
+  }
+
+  Future<void> restoreUserActivityItem(
+    UserActivityEntity activityEntity,
+  ) async {
+    final logActivity = _logUserActivityUsecase;
+    if (logActivity == null) return;
+    final dateTime = await _currentLogicalDay();
+    await logActivity.logActivity(activityEntity, day: dateTime);
+    _updateDiaryPage(dateTime);
+    add(const LoadItemsEvent());
   }
 
   Future<void> deleteUserActivityItem(UserActivityEntity activityEntity) async {

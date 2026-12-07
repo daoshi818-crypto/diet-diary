@@ -1,6 +1,7 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/swipe_action_row.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -16,6 +17,9 @@ class ActivityCard extends StatelessWidget {
   final Function(BuildContext, UserActivityEntity) onItemLongPressed;
   final Function(BuildContext, UserActivityEntity)? onItemTapped;
   final Function(bool isDragging)? onItemDragCallback;
+  final void Function(UserActivityEntity activity, bool isDragging)?
+  onItemDragEntityCallback;
+  final VoidCallback? onDelete;
   final bool firstListElement;
 
   const ActivityCard({
@@ -25,6 +29,8 @@ class ActivityCard extends StatelessWidget {
     required this.firstListElement,
     this.onItemTapped,
     this.onItemDragCallback,
+    this.onItemDragEntityCallback,
+    this.onDelete,
   });
 
   @override
@@ -33,16 +39,18 @@ class ActivityCard extends StatelessWidget {
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final accent = Theme.of(context).colorScheme.primary;
     final textTheme = Theme.of(context).textTheme;
+    final hasDrag =
+        onItemDragCallback != null || onItemDragEntityCallback != null;
 
-    final row = InkWell(
+    final rowContent = InkWell(
       onTap: onItemTapped != null
           ? () => onItemTapped!(context, activityEntity)
           : null,
-      onLongPress: onItemDragCallback == null
+      onLongPress: !hasDrag
           ? () => onItemLongPressed(context, activityEntity)
           : null,
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 9, 10, 9),
         child: Row(
           children: [
             Container(
@@ -96,25 +104,59 @@ class ActivityCard extends StatelessWidget {
                 fontFeatures: kTabularFigures,
               ),
             ),
+            if (onItemTapped != null || onDelete != null) ...[
+              const SizedBox(width: 4),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: palette.textMuted.withValues(alpha: 0.7),
+              ),
+            ],
           ],
         ),
       ),
     );
 
-    if (onItemDragCallback == null) return row;
+    final row = onDelete == null
+        ? rowContent
+        : SwipeActionRow(
+            surfaceColor: palette.surface,
+            actions: [
+              SwipeActionItem(
+                identifier: 'activity-swipe-delete',
+                icon: Icons.delete_outline_rounded,
+                label: S.of(context).dialogDeleteLabel,
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+                onTap: onDelete!,
+              ),
+            ],
+            child: rowContent,
+          );
+
+    if (!hasDrag) return row;
 
     return LongPressDraggable<UserActivityEntity>(
       data: activityEntity,
-      onDragStarted: () => onItemDragCallback!.call(true),
-      onDragEnd: (_) => onItemDragCallback!.call(false),
-      onDraggableCanceled: (velocity, offset) =>
-          onItemDragCallback!.call(false),
+      onDragStarted: () {
+        onItemDragCallback?.call(true);
+        onItemDragEntityCallback?.call(activityEntity, true);
+      },
+      onDragEnd: (_) {
+        onItemDragCallback?.call(false);
+        onItemDragEntityCallback?.call(activityEntity, false);
+      },
+      onDraggableCanceled: (velocity, offset) {
+        onItemDragCallback?.call(false);
+        onItemDragEntityCallback?.call(activityEntity, false);
+      },
       feedback: Material(
         color: palette.surface,
         borderRadius: Dimens.borderRadiusM,
+        elevation: 8,
         child: SizedBox(
           width: MediaQuery.sizeOf(context).width - Dimens.spacing16 * 2,
-          child: Opacity(opacity: 0.85, child: row),
+          child: Opacity(opacity: 0.9, child: rowContent),
         ),
       ),
       childWhenDragging: Padding(

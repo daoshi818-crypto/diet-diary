@@ -52,10 +52,9 @@ void main() {
           final homeBloc = _HomeBloc();
           locator.registerSingleton<HomeBloc>(homeBloc);
           addTearDown(() => locator.unregister<HomeBloc>());
-          var scanTaps = 0;
           await tester.pumpWidget(
             _app(
-              Scaffold(appBar: HomeAppbar(onScan: () => scanTaps++)),
+              const Scaffold(appBar: HomeAppbar()),
               dark: dark,
               scale: scale,
             ),
@@ -69,9 +68,7 @@ void main() {
             find.text(dates.formatMediumDate(homeBloc.currentDay)),
             findsOneWidget,
           );
-          final scanButton = find.bySemanticsIdentifier('home-scan-label');
-          await tester.tap(scanButton);
-          expect(scanTaps, 1);
+          expect(find.bySemanticsIdentifier('home-scan-label'), findsNothing);
           final image = tester.widget<SvgPicture>(find.byType(SvgPicture));
           expect(image.semanticsLabel, '饮食日记');
           expect(tester.takeException(), isNull);

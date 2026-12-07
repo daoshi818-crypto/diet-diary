@@ -22,6 +22,9 @@ class ActivityVerticalList extends StatefulWidget {
   final Function(BuildContext, UserActivityEntity) onItemLongPressedCallback;
   final Function(BuildContext, UserActivityEntity)? onItemTappedCallback;
   final Function(bool isDragging)? onItemDragCallback;
+  final void Function(UserActivityEntity activity, bool isDragging)?
+  onItemDragEntityCallback;
+  final void Function(UserActivityEntity activity)? onDeleteActivityCallback;
   final Function(UserActivityEntity)? onCopyActivityCallback;
 
   const ActivityVerticalList({
@@ -32,6 +35,8 @@ class ActivityVerticalList extends StatefulWidget {
     required this.onItemLongPressedCallback,
     this.onItemTappedCallback,
     this.onItemDragCallback,
+    this.onItemDragEntityCallback,
+    this.onDeleteActivityCallback,
     this.onCopyActivityCallback,
   });
 
@@ -64,7 +69,7 @@ class _ActivityVerticalListState extends State<ActivityVerticalList> {
         child: Column(
           children: [
             ColoredBox(
-              color: palette.surfaceSubtle,
+              color: Colors.transparent,
               child: Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 4, 6),
                 child: Row(
@@ -211,6 +216,10 @@ class _ActivityVerticalListState extends State<ActivityVerticalList> {
                 onItemLongPressed: widget.onItemLongPressedCallback,
                 onItemTapped: widget.onItemTappedCallback,
                 onItemDragCallback: widget.onItemDragCallback,
+                onItemDragEntityCallback: widget.onItemDragEntityCallback,
+                onDelete: widget.onDeleteActivityCallback == null
+                    ? null
+                    : () => widget.onDeleteActivityCallback!(userActivity),
                 firstListElement: index == 0,
               ),
             ],

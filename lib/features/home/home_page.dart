@@ -19,6 +19,7 @@ import 'package:opennutritracker/core/presentation/widgets/edit_activity_dialog.
 import 'package:opennutritracker/core/presentation/widgets/food_quantity_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/home_drag_delete_scope.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
@@ -178,6 +179,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (showDisclaimerDialog) {
       _showDisclaimerDialog(context);
     }
+    final dragHost = HomeDragDeleteHost.maybeOf(context);
     return Stack(
       children: [
         ListView(
@@ -267,6 +269,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 intakeList: breakfastIntakeList,
                 onDeleteIntakeCallback: onDeleteIntake,
                 onItemDragCallback: onIntakeItemDrag,
+                onItemDragEntityCallback: _onIntakeEntityDrag,
                 onItemTappedCallback: onIntakeItemTapped,
                 usesImperialUnits: usesImperialUnits,
                 showMealMacros: showMealMacros,
@@ -284,6 +287,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 intakeList: lunchIntakeList,
                 onDeleteIntakeCallback: onDeleteIntake,
                 onItemDragCallback: onIntakeItemDrag,
+                onItemDragEntityCallback: _onIntakeEntityDrag,
                 onItemTappedCallback: onIntakeItemTapped,
                 usesImperialUnits: usesImperialUnits,
                 showMealMacros: showMealMacros,
@@ -301,6 +305,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 intakeList: dinnerIntakeList,
                 onDeleteIntakeCallback: onDeleteIntake,
                 onItemDragCallback: onIntakeItemDrag,
+                onItemDragEntityCallback: _onIntakeEntityDrag,
                 onItemTappedCallback: onIntakeItemTapped,
                 usesImperialUnits: usesImperialUnits,
                 showMealMacros: showMealMacros,
@@ -318,6 +323,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 intakeList: snackIntakeList,
                 onDeleteIntakeCallback: onDeleteIntake,
                 onItemDragCallback: onIntakeItemDrag,
+                onItemDragEntityCallback: _onIntakeEntityDrag,
                 onItemTappedCallback: onIntakeItemTapped,
                 usesImperialUnits: usesImperialUnits,
                 showMealMacros: showMealMacros,
@@ -331,67 +337,60 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 onItemLongPressedCallback: onActivityItemLongPressed,
                 onItemTappedCallback: onActivityItemTapped,
                 onItemDragCallback: onActivityItemDrag,
+                onItemDragEntityCallback: _onActivityEntityDrag,
+                onDeleteActivityCallback: _deleteActivityWithUndo,
               ),
             const FastingHomeChip(),
           ],
         ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Visibility(
-            visible: _isDragging,
-            child: SizedBox(
-              height: 70,
-              child: Stack(
-                children: [
-                  DragTarget<IntakeEntity>(
-                    onAcceptWithDetails: (data) {
-                      _confirmDelete(context, data.data);
-                    },
-                    onLeave: (data) {
-                      setState(() {
-                        _isIntakeDragging = false;
-                      });
-                    },
-                    builder: (context, candidateData, rejectedData) {
-                      return Container(
-                        margin: const EdgeInsets.fromLTRB(
-                          Dimens.spacing16,
-                          0,
-                          Dimens.spacing16,
-                          Dimens.spacing12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.error,
-                          borderRadius: Dimens.borderRadiusL,
-                        ),
-                        child: Center(
-                          child: Icon(
-                            Icons.delete_rounded,
-                            size: 32,
-                            color: Theme.of(context).colorScheme.onError,
+        if (dragHost == null && _isDragging)
+          SafeArea(
+            top: false,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: SizedBox(
+                height: 70,
+                child: Stack(
+                  children: [
+                    DragTarget<IntakeEntity>(
+                      onAcceptWithDetails: (data) {
+                        _confirmDelete(context, data.data);
+                      },
+                      builder: (context, candidateData, rejectedData) {
+                        return Container(
+                          margin: const EdgeInsets.fromLTRB(
+                            Dimens.spacing16,
+                            0,
+                            Dimens.spacing16,
+                            Dimens.spacing12,
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                  DragTarget<UserActivityEntity>(
-                    onAcceptWithDetails: (data) {
-                      _confirmDeleteActivity(context, data.data);
-                    },
-                    onLeave: (data) {
-                      setState(() {
-                        _isActivityDragging = false;
-                      });
-                    },
-                    builder: (context, candidateData, rejectedData) {
-                      return const SizedBox.expand();
-                    },
-                  ),
-                ],
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.error,
+                            borderRadius: Dimens.borderRadiusL,
+                          ),
+                          child: Center(
+                            child: Icon(
+                              Icons.delete_rounded,
+                              size: 32,
+                              color: Theme.of(context).colorScheme.onError,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    DragTarget<UserActivityEntity>(
+                      onAcceptWithDetails: (data) {
+                        _confirmDeleteActivity(context, data.data);
+                      },
+                      builder: (context, candidateData, rejectedData) {
+                        return const SizedBox.expand();
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -440,6 +439,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   void onIntakeItemDrag(bool isDragging) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       setState(() {
         _isIntakeDragging = isDragging;
       });
@@ -448,9 +448,42 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   void onActivityItemDrag(bool isDragging) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       setState(() {
         _isActivityDragging = isDragging;
       });
+    });
+  }
+
+  void _onIntakeEntityDrag(IntakeEntity intake, bool isDragging) {
+    final dragHost = HomeDragDeleteHost.maybeOf(context);
+    if (dragHost == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (isDragging) {
+        dragHost.startDrag(
+          intake,
+          (item) => _deleteIntakeWithUndo(item as IntakeEntity),
+        );
+      } else {
+        dragHost.endDrag();
+      }
+    });
+  }
+
+  void _onActivityEntityDrag(UserActivityEntity activity, bool isDragging) {
+    final dragHost = HomeDragDeleteHost.maybeOf(context);
+    if (dragHost == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (isDragging) {
+        dragHost.startDrag(
+          activity,
+          (item) => _deleteActivityWithUndo(item as UserActivityEntity),
+        );
+      } else {
+        dragHost.endDrag();
+      }
     });
   }
 
@@ -505,8 +538,51 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     IntakeEntity intake,
     TrackedDayEntity? trackedDayEntity,
   ) async {
+    await _deleteIntakeWithUndo(intake);
+  }
+
+  Future<void> _deleteIntakeWithUndo(IntakeEntity intake) async {
     await _homeBloc.deleteIntakeItem(intake);
     _homeBloc.add(const LoadItemsEvent());
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(s.itemDeletedSnackbar),
+          action: _homeBloc.canUndoIntake
+              ? SnackBarAction(
+                  label: s.undoActionLabel,
+                  onPressed: () =>
+                      unawaited(_homeBloc.restoreIntakeItem(intake)),
+                )
+              : null,
+        ),
+      );
+  }
+
+  Future<void> _deleteActivityWithUndo(UserActivityEntity activity) async {
+    await _homeBloc.deleteUserActivityItem(activity);
+    _homeBloc.add(const LoadItemsEvent());
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(s.itemDeletedSnackbar),
+          action: _homeBloc.canUndoActivity
+              ? SnackBarAction(
+                  label: s.undoActionLabel,
+                  onPressed: () =>
+                      unawaited(_homeBloc.restoreUserActivityItem(activity)),
+                )
+              : null,
+        ),
+      );
   }
 
   void _confirmDelete(BuildContext context, IntakeEntity intake) async {

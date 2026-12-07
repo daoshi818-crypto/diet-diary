@@ -12,12 +12,18 @@ import 'package:provider/provider.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/presentation/main_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/activity_vertial_list.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
+import 'package:opennutritracker/core/presentation/widgets/intake_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/intake_details_dialog.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -44,59 +50,85 @@ import 'package:opennutritracker/generated/l10n.dart';
 final _capture = GlobalKey();
 final _day = DateTime(2026, 11, 22);
 
-HomeLoadedState _state(int water, {bool showActivity = false}) =>
-    HomeLoadedState(
-      showDisclaimerDialog: false,
-      totalKcalDaily: 2088,
-      tdeeKcal: 2488,
-      totalKcalLeft: 2088,
-      totalKcalSupplied: 0,
-      totalKcalBurned: 0,
-      totalCarbsIntake: 0,
-      totalFatsIntake: 0,
-      totalProteinsIntake: 0,
-      totalCarbsGoal: 250,
-      totalFatsGoal: 60,
-      totalProteinsGoal: 120,
-      userActivityList: const [],
-      breakfastIntakeList: const [],
-      lunchIntakeList: const [],
-      dinnerIntakeList: const [],
-      snackIntakeList: const [],
-      usesImperialUnits: false,
-      bodyWeightUnit: BodyWeightUnit.kg,
-      userWeightKg: 68,
-      breakfastKcalTarget: 500,
-      lunchKcalTarget: 800,
-      dinnerKcalTarget: 788,
-      snackKcalTarget: 0,
-      breakfastSharePct: 25,
-      lunchSharePct: 40,
-      dinnerSharePct: 35,
-      snackSharePct: 0,
-      userGender: UserGenderEntity.male,
-      userCaloriesProfile: null,
-      waterMlToday: water,
-      waterGoalMl: 2000,
-      waterIntakes: const [],
-      showActivityTracking: showActivity,
-    );
+HomeLoadedState _state(
+  int water, {
+  bool showActivity = false,
+  List<IntakeEntity> breakfast = const [],
+}) => HomeLoadedState(
+  showDisclaimerDialog: false,
+  totalKcalDaily: 2088,
+  tdeeKcal: 2488,
+  totalKcalLeft: 2088,
+  totalKcalSupplied: 0,
+  totalKcalBurned: 0,
+  totalCarbsIntake: 0,
+  totalFatsIntake: 0,
+  totalProteinsIntake: 0,
+  totalCarbsGoal: 250,
+  totalFatsGoal: 60,
+  totalProteinsGoal: 120,
+  userActivityList: const [],
+  breakfastIntakeList: breakfast,
+  lunchIntakeList: const [],
+  dinnerIntakeList: const [],
+  snackIntakeList: const [],
+  usesImperialUnits: false,
+  bodyWeightUnit: BodyWeightUnit.kg,
+  userWeightKg: 68,
+  breakfastKcalTarget: 500,
+  lunchKcalTarget: 800,
+  dinnerKcalTarget: 788,
+  snackKcalTarget: 0,
+  breakfastSharePct: 25,
+  lunchSharePct: 40,
+  dinnerSharePct: 35,
+  snackSharePct: 0,
+  userGender: UserGenderEntity.male,
+  userCaloriesProfile: null,
+  waterMlToday: water,
+  waterGoalMl: 2000,
+  waterIntakes: const [],
+  showActivityTracking: showActivity,
+);
 
 class _Home extends Fake implements HomeBloc {
   final _changes = StreamController<HomeState>.broadcast();
   int water = 500;
   bool showActivity = false;
+  List<IntakeEntity> breakfast = [];
+  int deletedIntakes = 0;
+  int restoredIntakes = 0;
+
   @override
-  HomeState get state => _state(water, showActivity: showActivity);
+  HomeState get state =>
+      _state(water, showActivity: showActivity, breakfast: breakfast);
   @override
   Stream<HomeState> get stream => _changes.stream;
   @override
   DateTime get currentDay => _day;
   @override
+  bool get canUndoIntake => true;
+  @override
+  bool get canUndoActivity => true;
+  @override
   void add(HomeEvent event) {}
   @override
   Future<void> addWaterIntake(int amount) async {
     water += amount;
+    _changes.add(state);
+  }
+
+  @override
+  Future<void> deleteIntakeItem(IntakeEntity intakeEntity) async {
+    deletedIntakes++;
+    breakfast = breakfast.where((item) => item.id != intakeEntity.id).toList();
+    _changes.add(state);
+  }
+
+  @override
+  Future<void> restoreIntakeItem(IntakeEntity intakeEntity) async {
+    restoredIntakes++;
+    breakfast = [...breakfast, intakeEntity];
     _changes.add(state);
   }
 
@@ -241,51 +273,37 @@ void main() {
             );
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 500));
-            final water = find.bySemanticsIdentifier('home-quick-water');
-            final food = find.bySemanticsIdentifier('home-quick-food');
-            expect(tester.getSize(water), const Size(48, 48));
-            expect(tester.getSize(food), const Size(48, 48));
+            expect(
+              find.bySemanticsIdentifier('home-quick-water'),
+              findsNothing,
+            );
+            expect(find.bySemanticsIdentifier('home-quick-food'), findsNothing);
             final add = find.bySemanticsIdentifier('fab-add-item');
             expect(add, findsOneWidget);
-            expect(
-              tester.getRect(food).center.dx,
-              tester.getRect(water).center.dx,
-            );
-            expect(
-              tester.getRect(food).bottom,
-              lessThanOrEqualTo(tester.getRect(water).top),
-            );
+            expect(tester.getSize(add), const Size(58, 58));
             final navBar = find.byKey(const ValueKey('main-floating-nav-bar'));
             expect(navBar, findsOneWidget);
-            expect(find.byType(GlassSurface), findsAtLeastNWidgets(2));
+            expect(find.byType(GlassSurface), findsAtLeastNWidgets(1));
             expect(tester.widget(navBar), isA<GlassSurface>());
-            expect(find.ancestor(of: food, matching: navBar), findsNothing);
-            expect(find.ancestor(of: water, matching: navBar), findsNothing);
-            expect(tester.getRect(food).left, greaterThan(size.width / 2));
-            expect(
-              tester.getRect(water).bottom + 8,
-              lessThanOrEqualTo(tester.getRect(navBar).top),
-            );
-            expect(
-              tester.getRect(food).top,
-              greaterThanOrEqualTo(tester.getRect(find.byType(HomePage)).top),
-            );
-            expect(tester.getRect(add).overlaps(tester.getRect(food)), isFalse);
-            expect(
-              tester.getRect(add).overlaps(tester.getRect(water)),
-              isFalse,
-            );
-            final nav = ['nav-home', 'nav-diary', 'nav-trends', 'nav-you'];
             final navBarRect = tester.getRect(navBar);
+            final addRect = tester.getRect(add);
+            expect(
+              addRect.left,
+              greaterThanOrEqualTo(navBarRect.right + 10 - 0.5),
+            );
+            expect(navBarRect.overlaps(addRect), isFalse);
+            final nav = ['nav-home', 'nav-diary', 'nav-trends', 'nav-you'];
             expect(
               navBarRect.height,
-              closeTo(68 + (12 * scale - 12).clamp(0, 16), 2.5),
+              closeTo(64 + (12 * scale - 12).clamp(0, 16), 2.5),
             );
             expect(navBarRect.bottom, lessThanOrEqualTo(size.height - 34));
+            expect(addRect.bottom, lessThanOrEqualTo(size.height - 34));
             for (final id in nav) {
               final rect = tester.getRect(find.bySemanticsIdentifier(id));
               expect(rect.bottom, lessThanOrEqualTo(size.height - 34));
-              expect(rect.width, closeTo((size.width - 80) / 4, 2.5));
+              expect(rect.left, greaterThanOrEqualTo(navBarRect.left - 0.5));
+              expect(rect.right, lessThanOrEqualTo(navBarRect.right + 0.5));
               expect(rect.height, greaterThanOrEqualTo(48));
             }
             if (const bool.fromEnvironment('GENERATE_GOAL_PREVIEW')) {
@@ -331,14 +349,8 @@ void main() {
             );
             await tester.pump();
             expect(lastMenu.hitTestable(), findsOneWidget);
-            expect(
-              tester.getRect(lastMenu).overlaps(tester.getRect(food)),
-              isFalse,
-            );
-            expect(
-              tester.getRect(lastMenu).overlaps(tester.getRect(water)),
-              isFalse,
-            );
+            expect(tester.getRect(lastMenu).overlaps(navBarRect), isFalse);
+            expect(tester.getRect(lastMenu).overlaps(addRect), isFalse);
             final position = tester.state<ScrollableState>(scrollable).position;
             position.jumpTo(position.maxScrollExtent);
             await tester.pump();
@@ -350,27 +362,20 @@ void main() {
               tester.getCenter(activityMenu).dx,
               greaterThan(size.width / 2),
             );
-            expect(
-              tester.getRect(activityMenu).overlaps(tester.getRect(food)),
-              isFalse,
+            expect(tester.getRect(activityMenu).overlaps(navBarRect), isFalse);
+            expect(tester.getRect(activityMenu).overlaps(addRect), isFalse);
+            final waterChip = find.bySemanticsIdentifier('home-water-chip');
+            await tester.scrollUntilVisible(
+              waterChip,
+              -180,
+              scrollable: scrollable,
             );
-            expect(
-              tester.getRect(activityMenu).overlaps(tester.getRect(water)),
-              isFalse,
+            await Scrollable.ensureVisible(
+              tester.element(waterChip),
+              alignment: 0.5,
             );
-            await tester.tap(add);
             await tester.pump();
-            await tester.pump(const Duration(milliseconds: 500));
-            expect(
-              find.byKey(const ValueKey('logging-hub-panel')),
-              findsOneWidget,
-            );
-            Navigator.of(
-              tester.element(find.byKey(const ValueKey('logging-hub-panel'))),
-            ).pop();
-            await tester.pump();
-            await tester.pump(const Duration(milliseconds: 500));
-            await tester.tapAt(tester.getTopLeft(water) + const Offset(3, 3));
+            await tester.tap(waterChip);
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 500));
             expect(find.byType(LogWaterDialog), findsOneWidget);
@@ -378,7 +383,14 @@ void main() {
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 500));
             expect(home.water, 750);
-            await tester.tap(food);
+            await tester.tap(add);
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 500));
+            expect(
+              find.byKey(const ValueKey('logging-hub-panel')),
+              findsOneWidget,
+            );
+            await tester.tap(find.bySemanticsIdentifier('logging-record-meal'));
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 500));
             expect(pushed.single.name, NavigationOptions.addMealRoute);
@@ -400,15 +412,14 @@ void main() {
             await tester.pump(const Duration(milliseconds: 500));
             final panel = find.byKey(const ValueKey('logging-hub-panel'));
             final close = find.bySemanticsIdentifier('logging-hub-close');
-            expect(tester.getRect(panel).top, greaterThanOrEqualTo(0));
-            expect(
-              tester.getRect(panel).bottom,
-              lessThanOrEqualTo(tester.getRect(close).top - 8),
-            );
-            expect(
-              tester.getRect(close).bottom,
-              lessThanOrEqualTo(size.height),
-            );
+            final panelRect = tester.getRect(panel);
+            final closeRect = tester.getRect(close);
+            expect(panelRect.top, greaterThanOrEqualTo(0));
+            expect(closeRect.top, greaterThanOrEqualTo(panelRect.top));
+            expect(closeRect.bottom, lessThanOrEqualTo(panelRect.bottom));
+            expect(closeRect.width, greaterThanOrEqualTo(44));
+            expect(closeRect.height, greaterThanOrEqualTo(44));
+            expect(panelRect.bottom, lessThanOrEqualTo(size.height));
             expect(close.hitTestable(), findsOneWidget);
             expect(tester.takeException(), isNull);
             await tester.pumpWidget(const SizedBox.shrink());
@@ -626,6 +637,210 @@ void main() {
         ).appBarTheme.systemOverlayStyle?.statusBarIconBrightness,
         Brightness.light,
       );
+    },
+  );
+
+  testWidgets(
+    'dragging an intake morphs bottom nav into unobstructed delete dock',
+    (tester) async {
+      final sampleIntake = IntakeEntity(
+        id: 'drag-1',
+        unit: 'g',
+        amount: 150,
+        type: IntakeTypeEntity.breakfast,
+        dateTime: _day,
+        meal: MealEntity(
+          code: 'oat-1',
+          name: 'Oatmeal Bowl',
+          url: null,
+          mealQuantity: '100',
+          mealUnit: 'g',
+          servingQuantity: null,
+          servingUnit: 'g',
+          servingSize: '100 g',
+          nutriments: MealNutrimentsEntity(
+            energyKcal100: 150,
+            carbohydrates100: 25,
+            fat100: 3,
+            proteins100: 5,
+            sugars100: null,
+            saturatedFat100: null,
+            fiber100: null,
+          ),
+          source: MealSourceEntity.custom,
+        ),
+      );
+      home.breakfast = [sampleIntake];
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(top: 24, bottom: 34);
+      tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 34);
+      addTearDown(tester.view.reset);
+
+      GetIt.I.registerSingleton<GetConfigUsecase>(_Config());
+      GetIt.I.registerSingleton<DiaryBloc>(_Diary());
+      GetIt.I.registerSingleton<CalendarDayBloc>(_Calendar());
+      GetIt.I.registerSingleton<ActivityDetailBloc>(_Activity());
+      GetIt.I.registerSingleton<ProfileBloc>(_Profile());
+      GetIt.I.registerSingleton<TrendsBloc>(_Trends());
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          create: (_) => EnergyUnitProvider(),
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: const [
+              S.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: S.supportedLocales,
+            theme: buildAppTheme(AppPalette.light),
+            home: const MainScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      final card = find.byType(IntakeCard).first;
+      await tester.scrollUntilVisible(
+        card,
+        150,
+        scrollable: find
+            .descendant(
+              of: find.byType(HomePage),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pump();
+
+      final startCenter = tester.getCenter(card);
+      final navBarRect = tester.getRect(
+        find.byKey(const ValueKey('main-floating-nav-bar')),
+      );
+
+      final gesture = await tester.startGesture(startCenter);
+      await tester.pump(const Duration(milliseconds: 600));
+      await gesture.moveBy(const Offset(0, 12));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      final dock = find.byKey(const ValueKey('home-drag-delete-dock'));
+      expect(dock, findsOneWidget);
+      expect(find.bySemanticsIdentifier('nav-home'), findsNothing);
+      final dockRect = tester.getRect(dock);
+      expect(dockRect.bottom, lessThanOrEqualTo(844 - 34));
+      expect(dockRect.top, closeTo(navBarRect.top, 8));
+
+      await gesture.moveTo(dockRect.center);
+      await tester.pump(const Duration(milliseconds: 200));
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(home.deletedIntakes, 1);
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.bySemanticsIdentifier('nav-home'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'IntakeDetailsDialog bottom sheet renders 1-tap meal segment and delete',
+    (tester) async {
+      final sampleIntake = IntakeEntity(
+        id: 'detail-1',
+        unit: 'g',
+        amount: 100,
+        type: IntakeTypeEntity.breakfast,
+        dateTime: _day,
+        meal: MealEntity(
+          code: 'egg-1',
+          name: 'Boiled Egg',
+          url: null,
+          mealQuantity: '100',
+          mealUnit: 'g',
+          servingQuantity: null,
+          servingUnit: 'g',
+          servingSize: '100 g',
+          nutriments: MealNutrimentsEntity(
+            energyKcal100: 155,
+            carbohydrates100: 1.1,
+            fat100: 10.6,
+            proteins100: 12.6,
+            sugars100: null,
+            saturatedFat100: null,
+            fiber100: null,
+          ),
+          source: MealSourceEntity.custom,
+        ),
+      );
+      IntakeTypeEntity? changedTo;
+      var deleted = false;
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          create: (_) => EnergyUnitProvider(),
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: const [
+              S.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: S.supportedLocales,
+            theme: buildAppTheme(AppPalette.light),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () => showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => IntakeDetailsDialog(
+                        intake: sampleIntake,
+                        usesImperialUnits: false,
+                        asBottomSheet: true,
+                        onEditAmount: () {},
+                        onChangeMealType: (next) => changedTo = next,
+                        onDelete: () => deleted = true,
+                      ),
+                    ),
+                    child: const Text('Open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsIdentifier('intake-detail-meal-segment'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsIdentifier('intake-detail-delete'),
+        findsOneWidget,
+      );
+      final dinnerLabel = S
+          .of(tester.element(find.byType(IntakeDetailsDialog)))
+          .dinnerLabel;
+      await tester.tap(find.text(dinnerLabel));
+      await tester.pumpAndSettle();
+
+      expect(changedTo, IntakeTypeEntity.dinner);
+      expect(deleted, isFalse);
+      expect(tester.takeException(), isNull);
     },
   );
 }

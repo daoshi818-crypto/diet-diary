@@ -44,6 +44,8 @@ class IntakeVerticalList extends StatefulWidget {
   onDeleteIntakeCallback;
   final Function(BuildContext, IntakeEntity)? onItemLongPressedCallback;
   final Function(bool)? onItemDragCallback;
+  final void Function(IntakeEntity intake, bool isDragging)?
+  onItemDragEntityCallback;
   final Function(BuildContext, IntakeEntity, bool)? onItemTappedCallback;
   final Function(
     IntakeEntity intake,
@@ -81,6 +83,7 @@ class IntakeVerticalList extends StatefulWidget {
     required this.onDeleteIntakeCallback,
     this.onItemLongPressedCallback,
     this.onItemDragCallback,
+    this.onItemDragEntityCallback,
     this.onItemTappedCallback,
     this.onCopyIntakeCallback,
     this.trackedDayEntity,
@@ -215,7 +218,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
               ColoredBox(
                 color: candidateData.isNotEmpty
                     ? accent.withValues(alpha: 0.12)
-                    : palette.surfaceSubtle,
+                    : Colors.transparent,
                 child: Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 4, 6),
                   child: LayoutBuilder(
@@ -518,17 +521,28 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                 LongPressDraggable<IntakeEntity>(
                   key: ValueKey(intakeEntity.id),
                   data: intakeEntity,
-                  onDragStarted: () => widget.onItemDragCallback?.call(true),
-                  onDragEnd: (_) => widget.onItemDragCallback?.call(false),
+                  onDragStarted: () {
+                    widget.onItemDragCallback?.call(true);
+                    widget.onItemDragEntityCallback?.call(intakeEntity, true);
+                  },
+                  onDragEnd: (_) {
+                    widget.onItemDragCallback?.call(false);
+                    widget.onItemDragEntityCallback?.call(intakeEntity, false);
+                  },
+                  onDraggableCanceled: (_, _) {
+                    widget.onItemDragCallback?.call(false);
+                    widget.onItemDragEntityCallback?.call(intakeEntity, false);
+                  },
                   feedback: Material(
                     color: palette.surface,
                     borderRadius: Dimens.borderRadiusM,
+                    elevation: 8,
                     child: SizedBox(
                       width:
                           MediaQuery.sizeOf(context).width -
                           Dimens.spacing16 * 2,
                       child: Opacity(
-                        opacity: 0.85,
+                        opacity: 0.9,
                         child: IntakeCard(
                           key: ValueKey('fb-${intakeEntity.id}'),
                           intake: intakeEntity,
@@ -567,6 +581,10 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                       [intakeEntity],
                       title: S.of(context).shareFoodLabel,
                       fileBaseName: 'food_qr',
+                    ),
+                    onDelete: () => widget.onDeleteIntakeCallback(
+                      intakeEntity,
+                      widget.trackedDayEntity,
                     ),
                     firstListElement: false,
                     usesImperialUnits: widget.usesImperialUnits,

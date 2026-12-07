@@ -19,6 +19,8 @@ class MainAppbar extends StatelessWidget implements PreferredSizeWidget {
         intensity: GlassIntensity.subtle,
         borderRadius: BorderRadius.zero,
         showShadow: false,
+        showBorder: false,
+        showTopHighlight: false,
         child: SizedBox.expand(),
       ),
       title: Row(

@@ -1,16 +1,13 @@
 import 'dart:async';
 import 'package:opennutritracker/features/add_meal/data/food_catalog_updater.dart';
-import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
-import 'package:opennutritracker/features/home/presentation/widgets/log_water_dialog.dart';
-import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
-import 'package:opennutritracker/features/add_meal/presentation/screens/nutrition_label_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/add_item_bottom_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/ambient_canvas.dart';
 import 'package:opennutritracker/core/presentation/widgets/demo_mode_banner.dart';
 import 'package:opennutritracker/core/presentation/widgets/glass_surface.dart';
+import 'package:opennutritracker/core/presentation/widgets/home_drag_delete_scope.dart';
 import 'package:opennutritracker/core/presentation/widgets/main_tab_scroll_inset.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -36,11 +33,12 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
-  static const _quickActionSize = 48.0;
   int _selectedPageIndex = 0;
   Timer? _catalogTimer;
   DateTime? _diaryDate;
   bool _isDemoData = false;
+  final HomeDragDeleteController _dragDeleteController =
+      HomeDragDeleteController();
 
   /// Guards against two lifecycle events asking the platform at once. The
   /// platform side clears the flag on read, so a race would not open the
@@ -65,6 +63,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     _catalogTimer?.cancel();
+    _dragDeleteController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -133,13 +132,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     _bodyPages = [
-      const HomePage(bottomPadding: 2 * _quickActionSize + 16),
+      const HomePage(bottomPadding: 96),
       DiaryPage(onDateChanged: (date) => _diaryDate = date),
       const TrendsPage(),
       const ProfilePage(),
     ];
     _appbarPages = [
-      HomeAppbar(onScan: _openNutritionLabel),
+      const HomeAppbar(),
       MainAppbar(title: S.of(context).diaryLabel, iconData: Icons.book_rounded),
       MainAppbar(
         title: S.of(context).trendsLabel,
@@ -157,101 +156,209 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final navHeight =
-        68 + (MediaQuery.textScalerOf(context).scale(12) - 12).clamp(0, 16);
+        64 + (MediaQuery.textScalerOf(context).scale(12) - 12).clamp(0, 16);
     final appBar = _appbarPages[_selectedPageIndex];
     final topInset = _isDemoData
         ? null
         : MediaQuery.paddingOf(context).top +
               appBar.preferredSize.height +
               Dimens.spacing12;
-    return AmbientCanvas(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        extendBodyBehindAppBar: !_isDemoData,
-        extendBody: !_isDemoData,
-        appBar: appBar,
-        body: Column(
-          children: [
-            if (_isDemoData) const DemoModeBanner(),
-            Expanded(
-              child: MainTabScrollInset(
-                top: topInset,
-                child: IndexedStack(
-                  index: _selectedPageIndex,
-                  children: _bodyPages,
+    return HomeDragDeleteHost(
+      controller: _dragDeleteController,
+      child: AmbientCanvas(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          extendBodyBehindAppBar: !_isDemoData,
+          extendBody: !_isDemoData,
+          appBar: appBar,
+          body: Column(
+            children: [
+              if (_isDemoData) const DemoModeBanner(),
+              Expanded(
+                child: MainTabScrollInset(
+                  top: topInset,
+                  child: IndexedStack(
+                    index: _selectedPageIndex,
+                    children: _bodyPages,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-        floatingActionButton: _selectedPageIndex == 0
-            ? _homeQuickActions(context, palette)
-            : null,
-        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-        bottomNavigationBar: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-            child: GlassSurface(
-              key: const ValueKey('main-floating-nav-bar'),
-              intensity: GlassIntensity.regular,
-              borderRadius: BorderRadius.circular(28),
-              child: SizedBox(
-                height: navHeight.toDouble(),
-                child: Row(
-                  children: [
-                    _NavItem(
-                      id: 'nav-home',
-                      icon: Icons.home_outlined,
-                      selectedIcon: Icons.home_rounded,
-                      label: S.of(context).homeLabel,
-                      index: 0,
-                      selectedIndex: _selectedPageIndex,
-                      palette: palette,
-                      onTap: _setPage,
-                    ),
-                    _NavItem(
-                      id: 'nav-diary',
-                      icon: Icons.book_outlined,
-                      selectedIcon: Icons.book_rounded,
-                      label: S.of(context).diaryLabel,
-                      index: 1,
-                      selectedIndex: _selectedPageIndex,
-                      palette: palette,
-                      onTap: _setPage,
-                    ),
-                    SizedBox(
-                      width: 56,
-                      child: Center(child: _addButton(context)),
-                    ),
-                    _NavItem(
-                      id: 'nav-trends',
-                      icon: Icons.insights_outlined,
-                      selectedIcon: Icons.insights_rounded,
-                      label: S.of(context).trendsLabel,
-                      index: 2,
-                      selectedIndex: _selectedPageIndex,
-                      palette: palette,
-                      onTap: _setPage,
-                    ),
-                    _NavItem(
-                      id: 'nav-you',
-                      icon: Icons.account_circle_outlined,
-                      selectedIcon: Icons.account_circle_rounded,
-                      label: S.of(context).youLabel,
-                      index: 3,
-                      selectedIndex: _selectedPageIndex,
-                      palette: palette,
-                      onTap: _setPage,
-                    ),
-                  ],
+            ],
+          ),
+          bottomNavigationBar: ListenableBuilder(
+            listenable: _dragDeleteController,
+            builder: (context, _) {
+              final isDragging =
+                  _selectedPageIndex == 0 && _dragDeleteController.isDragging;
+              return SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: AnimatedSwitcher(
+                    duration: disableAnimations
+                        ? Duration.zero
+                        : AppMotion.durationShort,
+                    switchInCurve: AppMotion.emphasized,
+                    switchOutCurve: AppMotion.emphasizedExit,
+                    child: isDragging
+                        ? _buildDeleteDock(
+                            context,
+                            navHeight.toDouble(),
+                            palette,
+                          )
+                        : _buildNavDock(context, navHeight.toDouble(), palette),
+                  ),
                 ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNavDock(
+    BuildContext context,
+    double navHeight,
+    AppPalette palette,
+  ) {
+    return Row(
+      key: const ValueKey('main-nav-dock'),
+      children: [
+        Expanded(
+          child: GlassSurface(
+            key: const ValueKey('main-floating-nav-bar'),
+            intensity: GlassIntensity.regular,
+            borderRadius: BorderRadius.circular(32),
+            child: SizedBox(
+              height: navHeight,
+              child: Row(
+                children: [
+                  _NavItem(
+                    id: 'nav-home',
+                    icon: Icons.home_outlined,
+                    selectedIcon: Icons.home_rounded,
+                    label: S.of(context).homeLabel,
+                    index: 0,
+                    selectedIndex: _selectedPageIndex,
+                    palette: palette,
+                    onTap: _setPage,
+                  ),
+                  _NavItem(
+                    id: 'nav-diary',
+                    icon: Icons.book_outlined,
+                    selectedIcon: Icons.book_rounded,
+                    label: S.of(context).diaryLabel,
+                    index: 1,
+                    selectedIndex: _selectedPageIndex,
+                    palette: palette,
+                    onTap: _setPage,
+                  ),
+                  _NavItem(
+                    id: 'nav-trends',
+                    icon: Icons.insights_outlined,
+                    selectedIcon: Icons.insights_rounded,
+                    label: S.of(context).trendsLabel,
+                    index: 2,
+                    selectedIndex: _selectedPageIndex,
+                    palette: palette,
+                    onTap: _setPage,
+                  ),
+                  _NavItem(
+                    id: 'nav-you',
+                    icon: Icons.account_circle_outlined,
+                    selectedIcon: Icons.account_circle_rounded,
+                    label: S.of(context).youLabel,
+                    index: 3,
+                    selectedIndex: _selectedPageIndex,
+                    palette: palette,
+                    onTap: _setPage,
+                  ),
+                ],
               ),
             ),
           ),
         ),
-      ),
+        const SizedBox(width: 10),
+        _addButton(context),
+      ],
+    );
+  }
+
+  Widget _buildDeleteDock(
+    BuildContext context,
+    double navHeight,
+    AppPalette palette,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final s = S.of(context);
+    return DragTarget<Object>(
+      key: const ValueKey('home-drag-delete-dock'),
+      onWillAcceptWithDetails: (_) => true,
+      onMove: (_) => HapticFeedback.selectionClick(),
+      onAcceptWithDetails: (details) {
+        HapticFeedback.mediumImpact();
+        unawaited(_dragDeleteController.acceptDrop(details.data));
+      },
+      builder: (context, candidateData, rejectedData) {
+        final hovered = candidateData.isNotEmpty;
+        return Semantics(
+          identifier: 'home-drag-delete-dock',
+          container: true,
+          child: AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : AppMotion.durationShort,
+            curve: AppMotion.emphasized,
+            height: navHeight,
+            decoration: BoxDecoration(
+              color: hovered
+                  ? scheme.error
+                  : scheme.error.withValues(alpha: 0.92),
+              borderRadius: BorderRadius.circular(32),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: hovered ? 0.58 : 0.34),
+                width: hovered ? 1.8 : 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: scheme.error.withValues(alpha: hovered ? 0.45 : 0.30),
+                  blurRadius: hovered ? 24 : 18,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    hovered
+                        ? Icons.delete_forever_rounded
+                        : Icons.delete_rounded,
+                    size: 26,
+                    color: scheme.onError,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      hovered ? s.homeDragDeleteReady : s.homeDragDeleteHint,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: scheme.onError,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -273,14 +380,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           boxShadow: [
             BoxShadow(
               color: scheme.primary.withValues(alpha: 0.36),
-              blurRadius: 16,
+              blurRadius: 18,
               offset: const Offset(0, 6),
             ),
           ],
         ),
         child: SizedBox.square(
-          dimension: 50,
-          child: FloatingActionButton.small(
+          dimension: 58,
+          child: FloatingActionButton(
             onPressed: () => _onFabPressed(context),
             tooltip: S.of(context).addLabel,
             backgroundColor: Colors.transparent,
@@ -292,105 +399,18 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             shape: CircleBorder(
               side: BorderSide(
                 color: Colors.white.withValues(alpha: 0.34),
-                width: 1.2,
+                width: 1.25,
               ),
             ),
-            child: const Icon(Icons.add_rounded),
+            child: const Icon(Icons.add_rounded, size: 26),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _homeQuickActions(BuildContext context, AppPalette palette) {
-    final accent = Theme.of(context).colorScheme.primary;
-    return GlassSurface(
-      intensity: GlassIntensity.regular,
-      borderRadius: BorderRadius.circular(26),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _quickAction(
-            context,
-            'home-quick-food',
-            S.of(context).quickRecordFood,
-            Icons.restaurant_rounded,
-            accent,
-            () => _openFood(),
-          ),
-          Container(width: 24, height: Dimens.hairline, color: palette.border),
-          _quickAction(
-            context,
-            'home-quick-water',
-            S.of(context).logWaterDialogTitle,
-            Icons.water_drop_rounded,
-            palette.waterColor,
-            _openWater,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _quickAction(
-    BuildContext context,
-    String id,
-    String tooltip,
-    IconData icon,
-    Color iconColor,
-    VoidCallback onPressed,
-  ) {
-    return Semantics(
-      identifier: id,
-      child: SizedBox.square(
-        dimension: _quickActionSize,
-        child: IconButton(
-          tooltip: tooltip,
-          onPressed: onPressed,
-          padding: EdgeInsets.zero,
-          icon: Icon(icon, size: 22, color: iconColor),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _openWater() async {
-    final config = await locator<GetConfigUsecase>().getConfig();
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (_) =>
-          LogWaterDialog(usesImperialUnits: config.usesImperialFoodUnits),
-    );
-  }
-
-  Future<void> _openNutritionLabel() async {
-    final meal = await Navigator.of(context).push<MealEntity>(
-      MaterialPageRoute(builder: (_) => const NutritionLabelScreen()),
-    );
-    if (!mounted || meal == null) return;
-    await _openFood(initialMeal: meal);
-  }
-
-  Future<void> _openFood({MealEntity? initialMeal}) async {
-    final config = await locator<GetConfigUsecase>().getConfig();
-    if (!mounted) return;
-    await Navigator.of(context).pushNamed(
-      NavigationOptions.addMealRoute,
-      arguments: AddMealScreenArguments(
-        AddMealExtension.fromIntakeTypeEntity(
-          MealTypeSuggester.suggestFromTime(
-            DateTime.now(),
-            mealSharesPct: config.mealKcalSharesPct,
-          ),
-        ),
-        locator<HomeBloc>().currentDay,
-        initialMeal: initialMeal,
       ),
     );
   }
 
   void _setPage(int selectedIndex) {
+    _dragDeleteController.endDrag();
     setState(() {
       _selectedPageIndex = selectedIndex;
     });
@@ -454,7 +474,7 @@ class _NavItem extends StatelessWidget {
         identifier: id,
         container: true,
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(24),
           onTap: () => onTap(index),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -475,7 +495,7 @@ class _NavItem extends StatelessWidget {
                   child: Icon(
                     selected ? selectedIcon : icon,
                     color: color,
-                    size: 24,
+                    size: 22,
                   ),
                 ),
                 const SizedBox(height: 2),
